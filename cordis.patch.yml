@@ -1,0 +1,7 @@
+# Warm-paper prompt drawer bundle.
+# One row mounts the Host half (HTTP surface + per-session overrides) together
+# with its Client half (the drawer, the composer chip, the paper palette).
+- insert:
+    - id: warm-paper
+      name: 'dsh-warm-paper'
+      inject: [systemPrompt, tools, agents, webServer]

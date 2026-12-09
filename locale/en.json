@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Warm-paper prompt drawer (dsh-warm-paper)",
+    "description": "Turns \"what actually gets sent this turn\" into one readable paper-toned drawer: every system-prompt section, injected context block, and tool schema with per-item token estimates; keep what was recently called, hide the five priciest tools, save named presets, and apply only to later requests.",
+    "detail": "docs/DETAIL.en.md"
+  }
+}

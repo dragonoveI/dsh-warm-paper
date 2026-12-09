@@ -1,0 +1,59 @@
+# dsh-warm-paper
+
+Warm-paper prompt drawer for **DeepSeek Harness** — see and trim everything injected
+before a turn (system-prompt sections, context blocks, tool schemas), in a soft paper
+palette instead of white/black.
+
+[简体中文详情](docs/DETAIL.md) · [English detail](docs/DETAIL.en.md)
+
+## Why
+
+Tool schemas usually make up ~90% of a turn's input. The drawer shows that
+breakdown, then lets you hide what you do not use — with a real apply step, not a
+per-click round trip.
+
+## What you get
+
+- **Four tabs**: Tools (grouped, with cost bars and recent `×N` call counts),
+  Sections (master/detail editor), Context (read-only), Full text (copyable).
+- **Trim presets**: 「按最近调用」 (keep what the last 10 turns actually called plus
+  the read-only kit), 「隐藏最贵 5 (−X)」 with the saving on the button, and named
+  presets stored per browser.
+- **Staged apply**: the footer sums `待应用：隐藏 3 (−1.2k)`; nothing is sent until you
+  press 应用改动. 全部还原 clears the session.
+- **Warm paper palette for the whole interface** by default. It maps the
+  `--dsw-alias-*` tokens **and** the `--dsw-specific-*` surfaces that bypass them
+  (sidebar frame, composer, menus, bubbles) in a light paper and a warm-brown dark
+  variant. The header's 界面·暖 / 界面·原 toggle restores the stock palette.
+- The override wins by **selector specificity** (`html body`), not `!important`, and
+  it is injected once at load — no DOM observers, no repeated style recalculation.
+
+## Install
+
+```
+dsh plugin --profile web add dsh-warm-paper
+```
+
+or from a checkout:
+
+```
+plugin_manager install_bundle  target=<path-to-this-directory>
+```
+
+Refresh the page; the 「提示词」 chip sits to the right of the composer.
+
+## Design notes
+
+- Host half registers one guarded HTTP prefix (`/prompt-inspector`): `GET /snapshot`,
+  `GET /usage`, `POST /apply`, `POST /reset`. The fence pins the loopback `Host`,
+  rejects cross-site `Sec-Fetch-Site`/`Origin`, and requires `x-prompt-inspector: 1`.
+- Tools are hidden with `agent.ctx.tools.restrict({ deny })`; sections are rewritten by
+  registering a same-name shadow on the agent context — never by touching the
+  assembly waterfall. Both dispose with the agent.
+- `usage` is folded from `session.snapshotEvents()` over a turn window; no session
+  event is written by this plugin, so logs stay readable by stock DSH.
+
+## License
+
+MIT. UI fork of [turboegg1145/dsh-prompt-inspector](https://github.com/turboegg1145/dsh-prompt-inspector)
+(MIT): the host half follows the original contract, the client half is rewritten.

@@ -1,0 +1,1491 @@
+/**
+ * Prompt Inspector — Client half (UI rewrite).
+ *
+ * Reworked after the solo harness UI: grouped tool list with family chips,
+ * quick presets, search, staged changes and an explicit apply step, a
+ * master/detail system-prompt editor, and a composition bar on top.
+ *
+ * Data still comes from the plugin's own same-origin HTTP surface; the host
+ * half is untouched.
+ */
+
+window.__ModuleLoader__.load({
+  id: 'dsh-warm-paper',
+  factory: (require) => {
+    const React = require('react')
+    const h = React.createElement
+    const { useState, useEffect, useMemo, useRef, useSyncExternalStore } = React
+
+    // Whole-interface warm palette. DSH defines every colour as a `--dsw-alias-*`
+    // token on <body> (dark mode adds `body[data-ds-dark-theme]`), so a later
+    // stylesheet with the same selectors wins. Only surfaces, text, borders,
+    // brand and code/markdown chrome are mapped; semantic state colours
+    // (success/warn/error) and chart colours keep DSH's own tuned values.
+    const UI_THEME_CSS = String.raw`
+/*WARM-UI*/
+html body {
+  --dsw-alias-bg-base: #f8f4ea;
+  --dsw-alias-bg-layer-1: #fffdf8;
+  --dsw-alias-bg-layer-2: #f1ebde;
+  --dsw-alias-bg-layer-3: #eae2d2;
+  --dsw-alias-bg-document-preview: #fffdf8;
+  --dsw-alias-bg-skeleton: #eae2d2;
+  --dsw-alias-label-primary: #232019;
+  --dsw-alias-label-secondary: #6b6455;
+  --dsw-alias-label-tertiary: #9a9181;
+  --dsw-alias-label-caption: #9a9181;
+  --dsw-alias-label-dimmed: #8a8272;
+  --dsw-alias-border-l1: #e4ddcd;
+  --dsw-alias-border-l2: #d7cebd;
+  --dsw-alias-border-l3: #c9bfa9;
+  --dsw-alias-border-l4: #bcb09a;
+  --dsw-alias-brand-primary: #2f5d4a;
+  --dsw-alias-brand-text: #2f5d4a;
+  --dsw-alias-link: #3f7358;
+  --dsw-alias-interactive-bg-hover: rgba(47, 93, 74, 0.07);
+  --dsw-alias-interactive-bg-active: rgba(47, 93, 74, 0.12);
+  --dsw-alias-interactive-bg-hover-accent: rgba(47, 93, 74, 0.12);
+  --dsw-alias-card-fill: #fffdf8;
+  --dsw-alias-card-fill-hover: #f6f0e2;
+  --dsw-alias-card-tile-fill: #fffdf8;
+  --dsw-alias-turn-trigger-bg: #f3ecdd;
+  --dsw-alias-turn-trigger-bg-hover: #ece3d1;
+  --dsw-alias-menu-group-header-fill: #efe8d9;
+  --dsw-alias-scrollbar-bg-l1: #dcd2bd;
+  --dsw-alias-scrollbar-bg-l2: #e7dfcd;
+  --dsw-alias-scrollbar-hover-l1: #c6bba6;
+  --dsw-alias-scrollbar-hover-l2: #d6cbb6;
+  --dsw-alias-markdown-code-block: #f2ecdc;
+  --dsw-alias-markdown-code-block-banner: #ebe3d1;
+  --dsw-alias-markdown-inline-code: #efe7d6;
+  --dsw-alias-tooltip-bg: #2b261e;
+  --dsw-alias-tooltip-label: #f6efe0;
+  --dsw-alias-tooltip-key-bg: #3a332a;
+  --dsw-alias-button-primary-fill: #2f5d4a;
+  --dsw-alias-button-primary-hover: #36694f;
+  --dsw-alias-button-primary-dimmed: #cfdccf;
+  --dsw-alias-button-tool-bar-fill: #f3ecdd;
+  --dsw-alias-button-tool-bar-hover: #ece3d1;
+  /* surfaces that bypass alias tokens (sidebar frame, composer, menus, bubbles) */
+  --dsw-specific-sidebar-fill: #f1ebde;
+  --dsw-specific-sidebar-tint: #f1ebde;
+  --dsw-specific-sidebar-wash-top: rgba(47, 93, 74, 0.06);
+  --dsw-specific-sidebar-wash-top-clear: rgba(47, 93, 74, 0);
+  --dsw-specific-sidebar-wash-bottom: rgba(148, 99, 26, 0.05);
+  --dsw-specific-sidebar-wash-bottom-clear: rgba(148, 99, 26, 0);
+  --dsw-specific-sidebar-nav-item-active: #e8efe7;
+  --dsw-specific-sidebar-nav-item-active-accent: #2f5d4a;
+  --dsw-specific-sidebar-glass-fill: rgba(255, 253, 248, 0.55);
+  --dsw-specific-sidebar-glass-hover: rgba(255, 253, 248, 0.35);
+  --dsw-specific-sidebar-glass-collapsed-fill: transparent;
+  --dsw-specific-sidebar-glass-collapsed-hover: rgba(47, 93, 74, 0.07);
+  --dsw-specific-sidebar-right-flash: #2f5d4a;
+  --dsw-specific-menu: #fffdf8;
+  --dsw-specific-input-major: #f3ecdd;
+  --dsw-specific-login-input: #fffdf8;
+  --dsw-specific-bubble: #f1ebde;
+  --dsw-specific-bubble-highlight: #e8efe7;
+  --dsw-specific-tip: #f3ecdd;
+  --dsw-specific-selector: #efe8d9;
+  --dsw-specific-file-upload-track: rgba(35, 29, 18, 0.08);
+  --dsw-specific-guide-hero: #f1ebde;
+}
+html body[data-ds-dark-theme] {
+  --dsw-alias-bg-base: #1f1b16;
+  --dsw-alias-bg-layer-1: #26221b;
+  --dsw-alias-bg-layer-2: #2e2820;
+  --dsw-alias-bg-layer-3: #352e24;
+  --dsw-alias-bg-document-preview: #26221b;
+  --dsw-alias-bg-skeleton: #2e2820;
+  --dsw-alias-label-primary: #ece4d4;
+  --dsw-alias-label-secondary: #b3a893;
+  --dsw-alias-label-tertiary: #8a8070;
+  --dsw-alias-label-caption: #8a8070;
+  --dsw-alias-label-dimmed: #9b9080;
+  --dsw-alias-border-l1: #3a332a;
+  --dsw-alias-border-l2: #4a4136;
+  --dsw-alias-border-l3: #574c3e;
+  --dsw-alias-border-l4: #645848;
+  --dsw-alias-brand-primary: #7fae98;
+  --dsw-alias-brand-text: #8fbea7;
+  --dsw-alias-link: #8dbf9f;
+  --dsw-alias-interactive-bg-hover: rgba(127, 174, 152, 0.10);
+  --dsw-alias-interactive-bg-active: rgba(127, 174, 152, 0.16);
+  --dsw-alias-interactive-bg-hover-accent: rgba(127, 174, 152, 0.14);
+  --dsw-alias-card-fill: #26221b;
+  --dsw-alias-card-fill-hover: #2f2a21;
+  --dsw-alias-card-tile-fill: #26221b;
+  --dsw-alias-turn-trigger-bg: #2a251d;
+  --dsw-alias-turn-trigger-bg-hover: #332c23;
+  --dsw-alias-menu-group-header-fill: #2e2820;
+  --dsw-alias-scrollbar-bg-l1: #3a332a;
+  --dsw-alias-scrollbar-bg-l2: #453c31;
+  --dsw-alias-scrollbar-hover-l1: #574c3e;
+  --dsw-alias-scrollbar-hover-l2: #645848;
+  --dsw-alias-markdown-code-block: #241f19;
+  --dsw-alias-markdown-code-block-banner: #2b2620;
+  --dsw-alias-markdown-inline-code: #2b251d;
+  --dsw-alias-tooltip-bg: #efe7d6;
+  --dsw-alias-tooltip-label: #241f19;
+  --dsw-alias-tooltip-key-bg: #e2d9c6;
+  --dsw-alias-button-primary-fill: #3f7358;
+  --dsw-alias-button-primary-hover: #4a8263;
+  --dsw-alias-button-primary-dimmed: #2c3f35;
+  --dsw-alias-button-tool-bar-fill: #2a251d;
+  --dsw-alias-button-tool-bar-hover: #332c23;
+  --dsw-specific-sidebar-fill: #241f19;
+  --dsw-specific-sidebar-tint: #241f19;
+  --dsw-specific-sidebar-wash-top: rgba(127, 174, 152, 0.06);
+  --dsw-specific-sidebar-wash-top-clear: rgba(127, 174, 152, 0);
+  --dsw-specific-sidebar-wash-bottom: rgba(148, 99, 26, 0.06);
+  --dsw-specific-sidebar-wash-bottom-clear: rgba(148, 99, 26, 0);
+  --dsw-specific-sidebar-nav-item-active: #2f2a21;
+  --dsw-specific-sidebar-nav-item-active-accent: #8fbea7;
+  --dsw-specific-sidebar-glass-fill: rgba(38, 34, 27, 0.55);
+  --dsw-specific-sidebar-glass-hover: rgba(38, 34, 27, 0.35);
+  --dsw-specific-sidebar-glass-collapsed-fill: transparent;
+  --dsw-specific-sidebar-glass-collapsed-hover: rgba(127, 174, 152, 0.10);
+  --dsw-specific-sidebar-right-flash: #8fbea7;
+  --dsw-specific-menu: #26221b;
+  --dsw-specific-input-major: #2b251d;
+  --dsw-specific-login-input: #26221b;
+  --dsw-specific-bubble: #2b251d;
+  --dsw-specific-bubble-highlight: #352e24;
+  --dsw-specific-tip: #332c23;
+  --dsw-specific-selector: #2b251d;
+  --dsw-specific-file-upload-track: rgba(255, 255, 255, 0.08);
+  --dsw-specific-guide-hero: #26221b;
+}
+/*WARM-UI-END*/
+`
+
+    function uiThemeOn() {
+      try {
+        return localStorage.getItem('pi.uiTheme') !== 'off'
+      } catch (err) {
+        return true
+      }
+    }
+
+    function applyUiTheme(on) {
+      if (typeof document === 'undefined') return
+      const id = 'dsh-warm-paper-ui'
+      const existing = document.getElementById(id)
+      if (!on) {
+        if (existing) existing.remove()
+        return
+      }
+      if (existing) return
+      const el = document.createElement('style')
+      el.id = id
+      el.textContent = UI_THEME_CSS
+      document.head.appendChild(el)
+    }
+
+    function toggleUiTheme() {
+      const next = !snap.uiTheme
+      try {
+        localStorage.setItem('pi.uiTheme', next ? 'on' : 'off')
+      } catch (err) {
+        /* private mode */
+      }
+      applyUiTheme(next)
+      set({ uiTheme: next })
+    }
+    const NS = 'warm-paper'
+    const MONO = 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace'
+
+    // ------------------------------------------------------------- dictionary
+
+    const DICT = {
+      zh: {
+        title: '提示词体检',
+        open: '提示词',
+        close: '关闭',
+        refresh: '重新读取',
+        loading: '正在读取本轮的装配…',
+        empty: '（空）',
+        error: '读取失败',
+        sections: '系统提示词',
+        contexts: '注入上下文',
+        tools: '工具',
+        hiddenTools: '其中已隐藏',
+        total: '合计',
+        tokens: 'tok',
+        estimated: '按 字符数 ÷ 4 估算',
+        tabTools: '工具',
+        tabSections: '提示词分段',
+        tabContexts: '上下文',
+        tabRendered: '完整文本',
+        search: '搜索名称…',
+        all: '全选',
+        none: '全部隐藏',
+        readonly: '只留只读',
+        lean: '精简组合',
+        onlyHidden: '仅看已隐藏',
+        smart: '按最近调用',
+        smartHint: '保留最近 10 轮真正调用过的工具和只读工具，其余隐藏',
+        smartNote: '最近 {n} 轮没调用的已隐藏；保留 {m} 个（还能手动勾回来）',
+        noUsageYet: '这个会话还没有工具调用记录，先跑一轮再用',
+        usageNote: '最近 {n} 轮 · {c} 次调用',
+        usageCalls: '最近 10 轮内的调用次数',
+        suggestTop: '隐藏最贵 5 (−{x})',
+        sortCost: '按成本',
+        sortName: '按名称',
+        presetNone: '方案…',
+        presetName: '新方案名',
+        presetSave: '存为方案',
+        presetDelete: '删方案',
+        presetSaved: '已存方案「{name}」',
+        themePaper: '纸色',
+        uiThemeOn: '界面·暖',
+        uiThemeOff: '界面·原',
+        uiThemeHint: '整个界面用暖纸色 / 恢复原配色',
+        themeAuto: '随界面',
+        themeHint: '暖纸 / 跟随界面',
+        usageFailed: '读取用量失败',
+        apply: '应用改动',
+        resetAll: '全部还原',
+        pending: '待应用',
+        noPending: '没有未应用的改动',
+        hiddenTag: '已隐藏',
+        editedTag: '已改写',
+        mutedTag: '已静音',
+        edit: '编辑',
+        mute: '静音',
+        revert: '还原原文',
+        saveDraft: '存为草稿',
+        cancel: '取消',
+        discard: '放弃本次编辑',
+        description: '说明',
+        schema: '参数 Schema',
+        notRestrictable: '由外层作用域注册，无法在这里隐藏',
+        noAgent: '这个会话还没有活动中的 agent，先发一条消息再看。',
+        hint: '改动只影响之后的请求；历史对话不会变。',
+        busy: '应用中…',
+        copied: '已复制',
+        copy: '复制全文',
+        unsupported: '宿主没有提供 web 路由',
+        groupHide: '隐藏该组',
+        groupShow: '恢复该组',
+        saveHint: '工具 schema 通常占了输入的大头，先把不用的隐藏掉。',
+        sectionsHint: '点左边一行看全文；改写只对这个会话生效。',
+        contextsHint: '这些是每轮自动注入的上下文块，只读。',
+        renderedHint: '这是把分段插值后拼起来的正文，不含工具 schema。',
+        retry: '重试',
+        count: '可见',
+        hiddenCount: '隐藏',
+        showAll: '显示全部',
+        closeInfo: '收起',
+      },
+      en: {
+        title: 'Prompt inspector',
+        open: 'Prompt',
+        close: 'Close',
+        refresh: 'Reload',
+        loading: 'Reading this turn’s assembly…',
+        empty: '(empty)',
+        error: 'Failed to read',
+        sections: 'System prompt',
+        contexts: 'Context blocks',
+        tools: 'Tools',
+        hiddenTools: 'hidden',
+        total: 'Total',
+        tokens: 'tok',
+        estimated: 'estimated as chars ÷ 4',
+        tabTools: 'Tools',
+        tabSections: 'Sections',
+        tabContexts: 'Context',
+        tabRendered: 'Full text',
+        search: 'Search…',
+        all: 'Select all',
+        none: 'Hide all',
+        readonly: 'Read-only only',
+        lean: 'Lean set',
+        onlyHidden: 'Hidden only',
+        smart: 'Recently used',
+        smartHint: 'Keep tools actually called in the last 10 turns plus the read-only kit; hide the rest',
+        smartNote: 'Hid everything unused in the last {n} turns; kept {m} (re-tick any time)',
+        noUsageYet: 'No tool calls recorded in this session yet — run a turn first',
+        usageNote: 'last {n} turns · {c} calls',
+        usageCalls: 'Calls in the last 10 turns',
+        suggestTop: 'Hide priciest 5 (−{x})',
+        sortCost: 'By cost',
+        sortName: 'By name',
+        presetNone: 'Preset…',
+        presetName: 'New preset',
+        presetSave: 'Save',
+        presetDelete: 'Delete',
+        presetSaved: 'Saved preset "{name}"',
+        themePaper: 'Paper',
+        uiThemeOn: 'UI·warm',
+        uiThemeOff: 'UI·stock',
+        uiThemeHint: 'Warm paper for the whole interface / restore the stock palette',
+        themeAuto: 'Match UI',
+        themeHint: 'Warm paper / match interface',
+        usageFailed: 'Usage read failed',
+        apply: 'Apply',
+        resetAll: 'Reset all',
+        pending: 'pending',
+        noPending: 'Nothing staged',
+        hiddenTag: 'hidden',
+        editedTag: 'rewritten',
+        mutedTag: 'muted',
+        edit: 'Edit',
+        mute: 'Mute',
+        revert: 'Revert',
+        saveDraft: 'Stage draft',
+        cancel: 'Cancel',
+        discard: 'Discard',
+        description: 'Description',
+        schema: 'Parameters',
+        notRestrictable: 'Registered in an outer scope; cannot be hidden here',
+        noAgent: 'No live agent for this session yet — send a message first.',
+        hint: 'Changes affect later requests only; history stays untouched.',
+        busy: 'Applying…',
+        copied: 'Copied',
+        copy: 'Copy text',
+        unsupported: 'Host route unavailable',
+        groupHide: 'Hide group',
+        groupShow: 'Restore group',
+        saveHint: 'Tool schemas are usually the bulk of the input. Hide what you do not use.',
+        sectionsHint: 'Pick a row on the left to read it; rewrites apply to this session only.',
+        contextsHint: 'Injected every turn — read only.',
+        renderedHint: 'Sections after interpolation, without tool schemas.',
+        retry: 'Retry',
+        count: 'visible',
+        hiddenCount: 'hidden',
+        showAll: 'Show all',
+        closeInfo: 'Collapse',
+      },
+    }
+
+    let translate = null
+
+    function t(key) {
+      if (translate) {
+        try {
+          const value = translate(key)
+          if (typeof value === 'string' && value !== key) return value
+        } catch {
+          /* fall through */
+        }
+      }
+      const lang = ((typeof navigator !== 'undefined' && navigator.language) || '').toLowerCase().startsWith('zh') ? 'zh' : 'en'
+      return DICT[lang][key] || DICT.en[key] || key
+    }
+
+    // ------------------------------------------------------------------ store
+
+    let snap = {
+      open: false,
+      sessionId: null,
+      data: null,
+      loading: false,
+      busy: false,
+      error: null,
+      notice: null,
+      tab: 'tools',
+      q: '',
+      selSection: null,
+      editing: false,
+      editText: '',
+      draft: {},
+      hidden: {},
+      infoTool: null,
+      onlyHidden: false,
+      expanded: {},
+      theme: 'auto',
+      uiTheme: uiThemeOn(),
+      usage: null,
+      usageLoading: false,
+      sort: 'cost',
+      presets: readPresets(),
+      presetName: '',
+      presetPick: '',
+    }
+    const listeners = new Set()
+
+    function getSnap() {
+      return snap
+    }
+
+    function set(patch) {
+      snap = Object.assign({}, snap, patch)
+      listeners.forEach((fn) => fn())
+    }
+
+    function subscribe(fn) {
+      listeners.add(fn)
+      return () => listeners.delete(fn)
+    }
+
+    function useStore() {
+      return useSyncExternalStore(subscribe, getSnap, getSnap)
+    }
+
+    function fmt(n) {
+      if (!n) return '0'
+      if (n < 1000) return String(n)
+      return (n / 1000).toFixed(1) + 'k'
+    }
+
+    async function api(path, options) {
+      const opts = options || {}
+      const headers = Object.assign({ 'x-prompt-inspector': '1' }, opts.headers || {})
+      const response = await fetch('/prompt-inspector' + path, Object.assign({
+        credentials: 'same-origin',
+        cache: 'no-store',
+      }, opts, { headers }))
+      const raw = await response.text()
+      let body = null
+      try {
+        body = raw ? JSON.parse(raw) : null
+      } catch {
+        body = { error: raw }
+      }
+      if (!response.ok) {
+        const error = new Error((body && body.error) || 'HTTP ' + response.status)
+        error.known = body && body.known
+        throw error
+      }
+      return body
+    }
+
+    function hiddenMapOf(data) {
+      const out = {}
+      for (const name of (data && data.hidden) || []) out[name] = true
+      return out
+    }
+
+    function seed(data, extra) {
+      return Object.assign({
+        data,
+        hidden: hiddenMapOf(data),
+        draft: {},
+        editing: false,
+        notice: null,
+      }, extra || {})
+    }
+
+    async function load(sessionId) {
+      if (!sessionId) return
+      set({ loading: true, error: null, notice: null })
+      try {
+        const data = await api('/snapshot?session=' + encodeURIComponent(sessionId))
+        set(seed(data, { loading: false, sessionId, selSection: (data.sections[0] || {}).name || null }))
+      } catch (err) {
+        set({ loading: false, error: String((err && err.message) || err), data: null })
+      }
+    }
+
+    function pendingOf(state) {
+      const data = state.data
+      if (!data) return { hide: [], restore: [], edits: [], tokens: 0, any: false }
+      const applied = hiddenMapOf(data)
+      const hide = []
+      const restore = []
+      let tokens = 0
+      const byName = new Map((data.tools || []).map((row) => [row.name, row]))
+      for (const name of Object.keys(state.hidden)) {
+        if (!applied[name]) {
+          hide.push(name)
+          tokens += (byName.get(name) || {}).tokens || 0
+        }
+      }
+      for (const name of Object.keys(applied)) {
+        if (!state.hidden[name]) restore.push(name)
+      }
+      const edits = Object.keys(state.draft)
+      return { hide, restore, edits, tokens, any: hide.length + restore.length + edits.length > 0 }
+    }
+
+    async function apply() {
+      const current = snap
+      if (!current.data || !current.sessionId) return
+      set({ busy: true, error: null, notice: null })
+      try {
+        const data = await api('/apply', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            sessionId: current.sessionId,
+            edits: Object.keys(current.draft).map((name) => ({ name, text: current.draft[name] })),
+            hidden: Object.keys(current.hidden).filter((name) => current.hidden[name]),
+          }),
+        })
+        const problems = []
+        if (data.errors && data.errors.length) problems.push(...data.errors)
+        if (data.skippedTools && data.skippedTools.length) {
+          problems.push(t('notRestrictable') + ': ' + data.skippedTools.join(', '))
+        }
+        set(seed(data, { busy: false, notice: problems.length ? problems.join('; ') : null }))
+      } catch (err) {
+        set({ busy: false, error: String((err && err.message) || err) })
+      }
+    }
+
+    async function resetAll() {
+      const current = snap
+      if (!current.sessionId) return
+      set({ busy: true, error: null, notice: null })
+      try {
+        const data = await api('/reset', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ sessionId: current.sessionId }),
+        })
+        set(seed(data, { busy: false }))
+      } catch (err) {
+        set({ busy: false, error: String((err && err.message) || err) })
+      }
+    }
+
+    function toggleTool(name) {
+      const hidden = Object.assign({}, snap.hidden)
+      if (hidden[name]) delete hidden[name]
+      else hidden[name] = true
+      set({ hidden })
+    }
+
+    function setManyHidden(names, hide) {
+      const hidden = Object.assign({}, snap.hidden)
+      for (const name of names) {
+        if (hide) hidden[name] = true
+        else delete hidden[name]
+      }
+      set({ hidden })
+    }
+
+    // ---- theme / usage / presets (client-local prefs live in localStorage) ----
+
+    function readTheme() {
+      try {
+        return localStorage.getItem('pi.theme') === 'auto' ? 'auto' : 'paper'
+      } catch (err) {
+        return 'paper'
+      }
+    }
+
+    function writeTheme(value) {
+      try {
+        localStorage.setItem('pi.theme', value)
+      } catch (err) {
+        /* private mode */
+      }
+    }
+
+    function readPresets() {
+      try {
+        const raw = localStorage.getItem('pi.presets')
+        const list = raw ? JSON.parse(raw) : []
+        return Array.isArray(list)
+          ? list.filter((item) => item && typeof item.name === 'string' && Array.isArray(item.keep))
+          : []
+      } catch (err) {
+        return []
+      }
+    }
+
+    function writePresets(list) {
+      try {
+        localStorage.setItem('pi.presets', JSON.stringify(list))
+      } catch (err) {
+        /* private mode */
+      }
+    }
+
+    async function loadUsage(sessionId) {
+      if (!sessionId) return
+      set({ usageLoading: true })
+      try {
+        const usage = await api('/usage?session=' + encodeURIComponent(sessionId) + '&turns=10')
+        set({ usage, usageLoading: false })
+      } catch (err) {
+        set({ usageLoading: false, notice: t('usageFailed') + ': ' + String((err && err.message) || err) })
+      }
+    }
+
+    /** Keep what the model actually called in the window plus the read-only kit. */
+    function applySmart() {
+      const s = snap
+      if (!s.data) return
+      const usage = s.usage
+      if (!usage || !usage.totalCalls) {
+        set({ notice: t('noUsageYet') })
+        return
+      }
+      const hidden = {}
+      let kept = 0
+      for (const row of s.data.tools) {
+        if (!row.restrictable) continue
+        const used = usage.tools && usage.tools[row.name]
+        if ((used && used.calls > 0) || READONLY.indexOf(row.name) >= 0) {
+          kept++
+          continue
+        }
+        hidden[row.name] = true
+      }
+      set({
+        hidden,
+        notice: t('smartNote').replace('{n}', String(usage.turns)).replace('{m}', String(kept)),
+      })
+    }
+
+    function suggestTop(count) {
+      const s = snap
+      if (!s.data) return
+      const candidates = s.data.tools
+        .filter((row) => row.restrictable && !s.hidden[row.name])
+        .sort((a, b) => b.tokens - a.tokens)
+        .slice(0, count)
+      if (!candidates.length) return
+      const hidden = Object.assign({}, s.hidden)
+      for (const row of candidates) hidden[row.name] = true
+      set({ hidden })
+    }
+
+    function savePreset() {
+      const s = snap
+      const name = (s.presetName || '').trim()
+      if (!name || !s.data) return
+      const keep = s.data.tools.filter((row) => !s.hidden[row.name]).map((row) => row.name)
+      const presets = s.presets.filter((item) => item.name !== name).concat([{ name, keep }])
+      writePresets(presets)
+      set({ presets, presetName: '', presetPick: name, notice: t('presetSaved').replace('{name}', name) })
+    }
+
+    function applyPreset(name) {
+      const s = snap
+      const preset = s.presets.find((item) => item.name === name)
+      if (!preset || !s.data) return
+      const keep = new Set(preset.keep)
+      const hidden = {}
+      for (const row of s.data.tools) {
+        if (!row.restrictable) continue
+        if (!keep.has(row.name)) hidden[row.name] = true
+      }
+      set({ hidden, presetPick: name })
+    }
+
+    function deletePreset(name) {
+      const s = snap
+      const presets = s.presets.filter((item) => item.name !== name)
+      writePresets(presets)
+      set({ presets, presetPick: '', notice: null })
+    }
+    function stageEdit(name, text) {
+      const draft = Object.assign({}, snap.draft)
+      if (text === null) delete draft[name]
+      else draft[name] = text
+      set({ draft, editing: false })
+    }
+
+    // ------------------------------------------------------------------- CSS
+
+    const CSS = String.raw`
+/*CSS-BEGIN*/
+.pi-root {
+  --pi-text: var(--dsw-alias-label-primary, #1f2328);
+  --pi-dim: var(--dsw-alias-label-secondary, #6b7280);
+  --pi-faint: var(--dsw-alias-label-tertiary, #9ca3af);
+  --pi-line: var(--dsw-alias-border-l1, #e6e8eb);
+  --pi-line-2: var(--dsw-alias-border-l2, #d4d8dd);
+  --pi-bg: var(--dsw-alias-bg-base, #ffffff);
+  --pi-panel: var(--dsw-alias-bg-layer-1, #fbfbfc);
+  --pi-sub: var(--dsw-alias-bg-layer-2, #f3f4f6);
+  --pi-brand: var(--dsw-alias-brand-primary, #2f6bdb);
+  --pi-brand-soft: var(--dsw-alias-brand-secondary, rgba(47,107,219,.10));
+  --pi-warn: var(--dsw-alias-state-warn-primary, #a4620b);
+  --pi-err: var(--dsw-alias-state-error-primary, #b3261e);
+  --pi-ok: var(--dsw-alias-state-success-primary, #227a4d);
+  color: var(--pi-text);
+  font-size: 13px;
+  line-height: 1.55;
+  font-variant-numeric: tabular-nums;
+}
+.pi-root[data-theme="paper"] {
+  --pi-text: #232019;
+  --pi-dim: #6b6455;
+  --pi-faint: #9a9181;
+  --pi-line: #e4ddcd;
+  --pi-line-2: #d7cebd;
+  --pi-bg: #f8f4ea;
+  --pi-panel: #fffdf8;
+  --pi-sub: #efe8d9;
+  --pi-brand: #2f5d4a;
+  --pi-brand-soft: #e8efe7;
+  --pi-warn: #94631a;
+  --pi-err: #a83a30;
+  --pi-ok: #2f7a5b;
+}
+.pi-overlay { position: fixed; inset: 0; z-index: 2147483000; pointer-events: none; }
+.pi-scrim { position: absolute; inset: 0; background: rgba(0,0,0,.22); pointer-events: auto; }
+.pi-panel {
+  position: absolute; top: 0; right: 0; bottom: 0;
+  width: min(920px, 96vw);
+  display: flex; flex-direction: column;
+  background: var(--pi-bg);
+  border-left: 1px solid var(--pi-line-2);
+  box-shadow: -24px 0 60px rgba(0,0,0,.18);
+  pointer-events: auto;
+  overflow: hidden;
+}
+.pi-head {
+  display: flex; align-items: center; gap: 10px;
+  padding: 14px 18px; flex: 0 0 auto;
+  border-bottom: 1px solid var(--pi-line);
+  background: var(--pi-panel);
+}
+.pi-title { font-size: 15px; font-weight: 650; letter-spacing: -.01em; }
+.pi-tag {
+  font-size: 11px; padding: 2px 8px; border-radius: 999px;
+  border: 1px solid var(--pi-line); background: var(--pi-sub); color: var(--pi-dim);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.pi-spacer { flex: 1 1 auto; }
+.pi-icon {
+  width: 28px; height: 28px; padding: 0; border-radius: 8px;
+  border: 1px solid var(--pi-line); background: transparent; color: var(--pi-dim);
+  cursor: pointer; font-size: 14px; line-height: 1;
+}
+.pi-icon:hover { color: var(--pi-brand); border-color: var(--pi-brand); }
+.pi-sum {
+  display: flex; align-items: flex-end; gap: 22px;
+  padding: 14px 18px 12px; border-bottom: 1px solid var(--pi-line);
+  background: var(--pi-bg); flex: 0 0 auto; flex-wrap: wrap;
+}
+.pi-stat { display: flex; flex-direction: column; gap: 2px; min-width: 78px; }
+.pi-stat .k { font-size: 11px; color: var(--pi-dim); letter-spacing: .02em; }
+.pi-stat .v { font-size: 20px; font-weight: 650; letter-spacing: -.02em; line-height: 1.15; }
+.pi-stat .u { font-size: 10.5px; color: var(--pi-faint); }
+.pi-stat.is-total .v { color: var(--pi-brand); }
+.pi-barwrap { flex: 1 1 220px; min-width: 180px; display: flex; flex-direction: column; gap: 6px; }
+.pi-bar { display: flex; height: 8px; border-radius: 999px; overflow: hidden; background: var(--pi-sub); }
+.pi-bar i { display: block; height: 100%; }
+.pi-legend { display: flex; gap: 12px; font-size: 10.5px; color: var(--pi-dim); flex-wrap: wrap; }
+.pi-legend b { font-weight: 600; color: var(--pi-text); }
+.pi-dot { display: inline-block; width: 7px; height: 7px; border-radius: 2px; margin-right: 4px; vertical-align: 1px; }
+.pi-tabs { display: flex; gap: 2px; padding: 0 12px; border-bottom: 1px solid var(--pi-line); flex: 0 0 auto; background: var(--pi-panel); }
+.pi-tab {
+  border: none; background: transparent; cursor: pointer;
+  padding: 10px 12px; font: inherit; font-size: 12.5px; color: var(--pi-dim);
+  border-bottom: 2px solid transparent; margin-bottom: -1px;
+}
+.pi-tab:hover { color: var(--pi-text); }
+.pi-tab.on { color: var(--pi-brand); border-bottom-color: var(--pi-brand); font-weight: 600; }
+.pi-tab .n { margin-left: 6px; font-size: 10.5px; color: var(--pi-faint); }
+.pi-body { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.pi-toolbar {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  padding: 10px 18px; border-bottom: 1px solid var(--pi-line);
+  background: var(--pi-bg); flex: 0 0 auto;
+}
+.pi-search {
+  flex: 1 1 190px; min-width: 150px; height: 30px; padding: 0 11px;
+  border-radius: 9px; border: 1px solid var(--pi-line-2); background: var(--pi-sub);
+  color: inherit; font: inherit; font-size: 12.5px; outline: none;
+}
+.pi-search:focus { border-color: var(--pi-brand); background: var(--pi-bg); }
+.pi-chip {
+  height: 26px; padding: 0 10px; border-radius: 999px;
+  border: 1px solid var(--pi-line); background: transparent; color: var(--pi-dim);
+  font: inherit; font-size: 12px; cursor: pointer; white-space: nowrap;
+}
+.pi-chip:hover { color: var(--pi-brand); border-color: var(--pi-brand); background: var(--pi-brand-soft); }
+.pi-chip.on { color: var(--pi-brand); border-color: var(--pi-brand); background: var(--pi-brand-soft); }
+.pi-count { font-size: 11.5px; color: var(--pi-dim); margin-left: auto; white-space: nowrap; }
+.pi-row2 {
+  display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+  padding: 8px 18px; border-bottom: 1px solid var(--pi-line);
+  background: var(--pi-panel); flex: 0 0 auto;
+}
+.pi-mini {
+  height: 26px; padding: 0 9px; border-radius: 7px;
+  border: 1px solid var(--pi-line); background: transparent; color: var(--pi-dim);
+  font: inherit; font-size: 11.5px; cursor: pointer; white-space: nowrap;
+}
+.pi-mini:hover { color: var(--pi-brand); border-color: var(--pi-brand); background: var(--pi-brand-soft); }
+.pi-mini.on { color: var(--pi-brand); border-color: var(--pi-brand); background: var(--pi-brand-soft); }
+.pi-mini:disabled { opacity: .5; cursor: not-allowed; }
+.pi-sel, .pi-txt {
+  height: 26px; border-radius: 7px; border: 1px solid var(--pi-line-2);
+  background: var(--pi-bg); color: inherit; font: inherit; font-size: 11.5px; padding: 0 7px;
+}
+.pi-txt { width: 98px; }
+.pi-sep { width: 1px; height: 18px; background: var(--pi-line); margin: 0 3px; }
+.pi-use { font-size: 10.5px; color: var(--pi-faint); white-space: nowrap; }
+.pi-use.on { color: var(--pi-ok); }
+.pi-count b { color: var(--pi-text); font-weight: 600; }
+.pi-scroll { flex: 1 1 auto; overflow: auto; padding: 4px 0 10px; }
+.pi-group { padding: 2px 18px 10px; }
+.pi-group-head {
+  display: flex; align-items: center; gap: 8px; padding: 12px 0 6px;
+  font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--pi-dim);
+}
+.pi-group-head .sum { color: var(--pi-faint); letter-spacing: 0; text-transform: none; font-size: 11px; }
+.pi-group-head .gbtn {
+  margin-left: 2px; border: none; background: transparent; color: var(--pi-faint);
+  font: inherit; font-size: 11px; cursor: pointer; text-decoration: underline dotted;
+}
+.pi-group-head .gbtn:hover { color: var(--pi-brand); }
+.pi-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 1px 12px;
+  border: 1px solid var(--pi-line); border-radius: 10px; padding: 7px 9px;
+  background: var(--pi-panel);
+}
+.pi-tool {
+  display: flex; align-items: center; gap: 7px;
+  padding: 4px 6px; border-radius: 7px; font-size: 12.5px;
+}
+.pi-tool:hover { background: var(--pi-sub); }
+.pi-tool input { margin: 0; accent-color: var(--pi-brand); cursor: pointer; }
+.pi-tool .nm { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pi-tool.hid .nm { text-decoration: line-through; color: var(--pi-dim); }
+.pi-tool.locked { opacity: .55; }
+.pi-tool .tok { font-size: 11px; color: var(--pi-dim); flex: none; width: 42px; text-align: right; }
+.pi-tool .tok.heavy { color: var(--pi-warn); font-weight: 600; }
+.pi-tool.hid .tok { color: var(--pi-faint); }
+.pi-tool .bar { width: 56px; height: 5px; border-radius: 3px; background: var(--pi-line); flex: none; overflow: hidden; }
+.pi-tool .bar i { display: block; height: 100%; border-radius: 3px; background: var(--pi-line-2); }
+.pi-tool .bar i.hot { background: var(--pi-warn); }
+.pi-i {
+  width: 19px; height: 19px; flex: none; border-radius: 50%;
+  border: 1px solid var(--pi-line); background: transparent; color: var(--pi-faint);
+  font: inherit; font-size: 11px; line-height: 1; cursor: pointer; padding: 0;
+}
+.pi-i:hover { color: var(--pi-brand); border-color: var(--pi-brand); background: var(--pi-brand-soft); }
+.pi-tool.on { background: var(--pi-brand-soft); }
+.pi-split { display: flex; flex: 1 1 auto; min-height: 0; }
+.pi-list { width: 330px; flex: none; overflow: auto; border-right: 1px solid var(--pi-line); padding: 8px; }
+.pi-row {
+  display: flex; align-items: center; gap: 8px;
+  padding: 7px 9px; border-radius: 8px; cursor: pointer;
+}
+.pi-row:hover { background: var(--pi-sub); }
+.pi-row.on { background: var(--pi-brand-soft); }
+.pi-row .ord { font-size: 10px; color: var(--pi-faint); width: 34px; flex: none; text-align: right; }
+.pi-row .nm { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pi-row .tok { margin-left: auto; font-size: 11px; color: var(--pi-dim); flex: none; }
+.pi-row .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--pi-warn); flex: none; }
+.pi-detail { flex: 1 1 auto; overflow: auto; padding: 16px 20px 20px; }
+.pi-detail-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+.pi-detail-head .nm { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13.5px; font-weight: 600; }
+.pi-badge {
+  font-size: 10px; padding: 1px 7px; border-radius: 999px;
+  border: 1px solid var(--pi-line); color: var(--pi-dim); white-space: nowrap;
+}
+.pi-badge.warn { color: var(--pi-warn); border-color: var(--pi-warn); }
+.pi-badge.brand { color: var(--pi-brand); border-color: var(--pi-brand); }
+.pi-pre {
+  margin: 0; white-space: pre-wrap; word-break: break-word;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px; line-height: 1.65; color: var(--pi-text);
+  background: var(--pi-sub); border: 1px solid var(--pi-line);
+  border-radius: 10px; padding: 12px 14px; max-height: 52vh; overflow: auto;
+}
+.pi-ta {
+  width: 100%; min-height: 240px; resize: vertical; box-sizing: border-box;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px; line-height: 1.65; color: var(--pi-text);
+  background: var(--pi-sub); border: 1px solid var(--pi-line-2);
+  border-radius: 10px; padding: 12px 14px;
+}
+.pi-ta:focus { outline: none; border-color: var(--pi-brand); background: var(--pi-bg); }
+.pi-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.pi-btn {
+  height: 30px; padding: 0 12px; border-radius: 8px;
+  border: 1px solid var(--pi-line-2); background: transparent; color: var(--pi-text);
+  font: inherit; font-size: 12.5px; cursor: pointer; white-space: nowrap;
+}
+.pi-btn:hover { border-color: var(--pi-brand); color: var(--pi-brand); }
+.pi-btn.pri { background: var(--pi-brand); border-color: var(--pi-brand); color: #fff; }
+.pi-btn.pri:hover { filter: brightness(1.06); color: #fff; }
+.pi-btn.danger:hover { border-color: var(--pi-err); color: var(--pi-err); }
+.pi-btn:disabled { opacity: .45; cursor: not-allowed; }
+.pi-foot {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  padding: 10px 18px; border-top: 1px solid var(--pi-line); background: var(--pi-panel);
+  flex: 0 0 auto;
+}
+.pi-note { font-size: 11.5px; color: var(--pi-dim); }
+.pi-note.warn { color: var(--pi-warn); }
+.pi-empty { padding: 30px 20px; color: var(--pi-dim); font-size: 13px; line-height: 1.9; }
+.pi-empty b { display: block; color: var(--pi-text); font-weight: 600; margin-bottom: 4px; }
+.pi-info {
+  border-top: 1px solid var(--pi-line); background: var(--pi-panel);
+  padding: 12px 18px; max-height: 30%; overflow: auto; flex: 0 0 auto;
+}
+.pi-info-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.pi-info-head .nm { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-weight: 600; }
+.pi-desc { font-size: 12.5px; color: var(--pi-dim); line-height: 1.7; margin-bottom: 8px; white-space: pre-wrap; }
+.pi-trigger {
+  display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 10px;
+  border: 1px solid var(--pi-line, var(--dsw-alias-border-l1, #e6e8eb)); border-radius: 999px;
+  background: transparent; color: var(--pi-dim, var(--dsw-alias-label-secondary, #6b7280));
+  font: inherit; font-size: 12px; cursor: pointer; line-height: 1;
+}
+.pi-trigger:hover { color: var(--pi-brand, var(--dsw-alias-brand-primary, #2f6bdb)); border-color: var(--pi-brand, var(--dsw-alias-brand-primary, #2f6bdb)); }
+.pi-trigger.on { color: var(--pi-brand, var(--dsw-alias-brand-primary, #2f6bdb)); border-color: var(--pi-brand, var(--dsw-alias-brand-primary, #2f6bdb)); background: rgba(47,107,219,.08); }
+/*CSS-END*/
+`
+
+    function useStyles() {
+      useEffect(() => {
+        if (typeof document === 'undefined') return undefined
+        if (document.getElementById('pi-style')) return undefined
+        const el = document.createElement('style')
+        el.id = 'pi-style'
+        el.textContent = CSS
+        document.head.appendChild(el)
+        return () => {
+          const node = document.getElementById('pi-style')
+          if (node) node.remove()
+        }
+      }, [])
+    }
+
+    // -------------------------------------------------------------- utilities
+
+    const READONLY = [
+      'read', 'glob', 'grep', 'web_search', 'web_fetch', 'list_files', 'list_directory',
+      'ego_snapshot', 'ego_status', 'ego_page_info', 'ego_tabs', 'ego_read_element',
+    ]
+    const LEAN = ['read', 'write', 'edit', 'glob', 'grep', 'pwsh', 'bash']
+
+    function familyOf(name) {
+      if (/^ego[_-]/.test(name)) return '浏览器 · ego'
+      if (/^mcp__|^mcp:/.test(name)) return 'MCP'
+      if (/^subagent|^spawn|^fork/.test(name)) return '子代理'
+      if (/^(pwsh|bash|shell|terminal)/.test(name)) return '终端'
+      if (/^(read|write|edit|glob|grep|multiedit|str_replace|view|create)/.test(name)) return '文件'
+      if (/^(web_|fetch|search)/.test(name)) return '网络'
+      if (/^(job|schedule|todo|goal|task|reminder)/.test(name)) return '任务'
+      if (/^(workflow|worktree|ralph|plugin_|skill|tool_)/.test(name)) return '编排与插件'
+      return '其他'
+    }
+
+    const FAMILY_ORDER = ['文件', '终端', '网络', '任务', '子代理', '浏览器 · ego', 'MCP', '编排与插件', '其他']
+
+    function groupTools(tools, sort) {
+      const map = new Map()
+      for (const row of tools) {
+        const key = familyOf(row.name)
+        if (!map.has(key)) map.set(key, [])
+        map.get(key).push(row)
+      }
+      const out = []
+      for (const key of FAMILY_ORDER) {
+        const list = map.get(key)
+        if (!list) continue
+        list.sort(sort === 'name' ? (a, b) => a.name.localeCompare(b.name) : (a, b) => b.tokens - a.tokens || a.name.localeCompare(b.name))
+        out.push({ key, list, tokens: list.reduce((sum, row) => sum + row.tokens, 0) })
+        map.delete(key)
+      }
+      for (const [key, list] of map) out.push({ key, list, tokens: list.reduce((s, r) => s + r.tokens, 0) })
+      return out
+    }
+
+    function Tok(props) {
+      return h('span', { className: props.className || 'tok' }, fmt(props.value) + ' ' + t('tokens'))
+    }
+
+    function Stat(props) {
+      return h('div', { className: 'pi-stat' + (props.total ? ' is-total' : '') },
+        h('span', { className: 'k' }, props.label),
+        h('span', { className: 'v' }, fmt(props.value)),
+        h('span', { className: 'u' }, props.note || t('tokens')),
+      )
+    }
+
+    // ------------------------------------------------------------- components
+
+    function Summary(props) {
+      const data = props.data
+      const totals = data.totals || {}
+      const tools = totals.tools || 0
+      const hidden = totals.toolsHidden || 0
+      const sections = totals.sections || 0
+      const contexts = totals.contexts || 0
+      const all = totals.all || (tools + sections + contexts)
+      const pct = (n) => (all > 0 ? Math.max(0, Math.min(100, (n / all) * 100)) : 0)
+      const seg = (n, color) => h('i', { style: { width: pct(n) + '%', background: color } })
+      return h('div', { className: 'pi-sum' },
+        h(Stat, { label: t('sections'), value: sections }),
+        h(Stat, { label: t('contexts'), value: contexts }),
+        h(Stat, { label: t('tools'), value: tools, note: hidden ? '−' + fmt(hidden) + ' ' + t('tokens') : t('tokens') }),
+        h(Stat, { label: t('total'), value: all, total: true }),
+        h('div', { className: 'pi-barwrap' },
+          h('div', { className: 'pi-bar' },
+            seg(sections, 'var(--pi-brand)'),
+            seg(contexts, 'var(--pi-ok)'),
+            seg(tools, 'var(--pi-warn)'),
+            seg(hidden, 'var(--pi-line-2)'),
+          ),
+          h('div', { className: 'pi-legend' },
+            h('span', null, h('i', { className: 'pi-dot', style: { background: 'var(--pi-brand)' } }), t('sections'), ' ', h('b', null, fmt(sections))),
+            h('span', null, h('i', { className: 'pi-dot', style: { background: 'var(--pi-ok)' } }), t('contexts'), ' ', h('b', null, fmt(contexts))),
+            h('span', null, h('i', { className: 'pi-dot', style: { background: 'var(--pi-warn)' } }), t('tools'), ' ', h('b', null, fmt(tools))),
+            hidden ? h('span', null, h('i', { className: 'pi-dot', style: { background: 'var(--pi-line-2)' } }), t('hiddenTools'), ' ', h('b', null, '−' + fmt(hidden))) : null,
+          ),
+        ),
+      )
+    }
+
+    function ToolRow(props) {
+      const s = useStore()
+      const row = props.row
+      const hidden = !!s.hidden[row.name]
+      const pending = hidden !== !!s.data.hidden.includes(row.name)
+      const use = s.usage && s.usage.tools ? s.usage.tools[row.name] : null
+      return h('div', {
+        className: 'pi-tool' + (hidden ? ' hid' : '') + (row.restrictable ? '' : ' locked') + (s.infoTool === row.name ? ' on' : ''),
+      },
+        h('input', {
+          type: 'checkbox',
+          checked: !hidden,
+          disabled: !row.restrictable,
+          title: row.restrictable ? (hidden ? t('hiddenTag') : t('count')) : t('notRestrictable'),
+          onChange: () => toggleTool(row.name),
+        }),
+        h('span', { className: 'nm', title: row.name }, row.name),
+        use && use.calls > 0 ? h('span', { className: 'pi-use on', title: t('usageCalls') }, '×' + use.calls) : null,
+        pending ? h('span', { className: 'pi-badge brand' }, t('pending')) : null,
+        row.restrictable ? null : h('span', { className: 'pi-badge' }, '🔒'),
+        h('span', { className: 'bar' },
+          h('i', {
+            className: row.tokens >= 400 ? 'hot' : '',
+            style: { width: Math.max(3, Math.min(100, (row.tokens / (props.max || 1)) * 100)) + '%' },
+          }),
+        ),
+        h('span', { className: 'tok' + (row.tokens >= 400 ? ' heavy' : '') }, fmt(row.tokens)),
+        h('button', {
+          className: 'pi-i',
+          title: t('description'),
+          onClick: () => set({ infoTool: s.infoTool === row.name ? null : row.name }),
+        }, 'i'),
+      )
+    }
+
+    function ToolsTab() {
+      const s = useStore()
+      const data = s.data
+      useEffect(() => {
+        if (!s.usage && !s.usageLoading && s.sessionId) loadUsage(s.sessionId)
+      }, [s.sessionId])
+      const q = s.q.trim().toLowerCase()
+      const rows = (data.tools || []).filter((row) => (!q || row.name.toLowerCase().includes(q)) && (!s.onlyHidden || s.hidden[row.name]))
+      const groups = groupTools(rows, s.sort)
+      const visible = (data.tools || []).filter((row) => !s.hidden[row.name])
+      const hiddenRows = (data.tools || []).filter((row) => s.hidden[row.name])
+      const hiddenTokens = hiddenRows.reduce((sum, row) => sum + row.tokens, 0)
+      const info = s.infoTool ? (data.tools || []).find((row) => row.name === s.infoTool) : null
+
+      const maxTok = (data.tools || []).reduce((m, row) => Math.max(m, row.tokens), 1)
+      const top5 = (data.tools || [])
+        .filter((row) => row.restrictable && !s.hidden[row.name])
+        .sort((a, b) => b.tokens - a.tokens)
+        .slice(0, 5)
+      const top5Tokens = top5.reduce((sum, row) => sum + row.tokens, 0)
+      const names = (data.tools || []).filter((row) => row.restrictable).map((row) => row.name)
+      const pick = (keep) => {
+        const hidden = Object.assign({}, s.hidden)
+        for (const name of names) {
+          if (keep.indexOf(name) >= 0 || !keep) delete hidden[name]
+          else hidden[name] = true
+        }
+        set({ hidden })
+      }
+
+      return h('div', { className: 'pi-body' },
+        h('div', { className: 'pi-toolbar' },
+          h('input', {
+            className: 'pi-search',
+            placeholder: t('search'),
+            value: s.q,
+            onChange: (event) => set({ q: event.target.value }),
+          }),
+          h('button', { className: 'pi-chip', onClick: () => pick(names) }, t('all')),
+          h('button', { className: 'pi-chip', onClick: () => pick([]) }, t('none')),
+          h('button', { className: 'pi-chip', onClick: () => pick(READONLY) }, t('readonly')),
+          h('button', { className: 'pi-chip', onClick: () => pick(LEAN) }, t('lean')),
+          h('button', {
+            className: 'pi-chip' + (s.onlyHidden ? ' on' : ''),
+            onClick: () => set({ onlyHidden: !s.onlyHidden }),
+          }, t('onlyHidden')),
+          h('span', { className: 'pi-count' },
+            t('count'), ' ', h('b', null, visible.length + '/' + (data.tools || []).length),
+            hiddenRows.length ? h('span', null, ' · ', t('hiddenCount'), ' ', h('b', null, String(hiddenRows.length)), ' −' + fmt(hiddenTokens)) : null,
+          ),
+        ),
+        h('div', { className: 'pi-row2' },
+          h('button', { className: 'pi-mini', onClick: applySmart, title: t('smartHint') },
+            s.usageLoading ? t('loading') : t('smart')),
+          s.usage && s.usage.totalCalls
+            ? h('span', { className: 'pi-use' }, t('usageNote').replace('{n}', String(s.usage.turns)).replace('{c}', String(s.usage.totalCalls)))
+            : null,
+          h('button', { className: 'pi-mini', onClick: () => suggestTop(5), disabled: !top5.length },
+            t('suggestTop').replace('{x}', fmt(top5Tokens))),
+          h('span', { className: 'pi-sep' }),
+          h('button', { className: 'pi-mini' + (s.sort === 'cost' ? ' on' : ''), onClick: () => set({ sort: 'cost' }) }, t('sortCost')),
+          h('button', { className: 'pi-mini' + (s.sort === 'name' ? ' on' : ''), onClick: () => set({ sort: 'name' }) }, t('sortName')),
+          h('span', { className: 'pi-sep' }),
+          h('select', {
+            className: 'pi-sel',
+            value: s.presetPick,
+            onChange: (event) => {
+              const value = event.target.value
+              set({ presetPick: value })
+              if (value) applyPreset(value)
+            },
+          },
+            h('option', { value: '' }, t('presetNone')),
+            s.presets.map((preset) => h('option', { key: preset.name, value: preset.name }, preset.name)),
+          ),
+          h('input', {
+            className: 'pi-txt',
+            placeholder: t('presetName'),
+            value: s.presetName,
+            onChange: (event) => set({ presetName: event.target.value }),
+          }),
+          h('button', { className: 'pi-mini', onClick: savePreset, disabled: !(s.presetName || '').trim() }, t('presetSave')),
+          s.presetPick ? h('button', { className: 'pi-mini', onClick: () => deletePreset(s.presetPick) }, t('presetDelete')) : null,
+        ),        h('div', { className: 'pi-scroll' },
+          groups.length === 0
+            ? h('div', { className: 'pi-empty' }, t('empty'))
+            : groups.map((group) => {
+              const allHidden = group.list.every((row) => s.hidden[row.name] || !row.restrictable)
+              return h('div', { className: 'pi-group', key: group.key },
+                h('div', { className: 'pi-group-head' },
+                  h('span', null, group.key),
+                  h('span', { className: 'sum' }, group.list.length + ' · ' + fmt(group.tokens) + ' ' + t('tokens')),
+                  h('button', {
+                    className: 'gbtn',
+                    onClick: () => {
+                      const target = group.list.filter((row) => row.restrictable).map((row) => row.name)
+                      setManyHidden(target, !allHidden)
+                    },
+                  }, allHidden ? t('groupShow') : t('groupHide')),
+                ),
+                h('div', { className: 'pi-grid' }, group.list.map((row) => h(ToolRow, { key: row.name, row, max: maxTok }))),
+              )
+            }),
+        ),
+        info ? h('div', { className: 'pi-info' },
+          h('div', { className: 'pi-info-head' },
+            h('span', { className: 'nm' }, info.name),
+            h('span', { className: 'pi-badge' }, fmt(info.tokens) + ' ' + t('tokens')),
+            h('span', { className: 'pi-spacer', style: { flex: 1 } }),
+            h('button', { className: 'pi-btn', onClick: () => set({ infoTool: null }) }, t('closeInfo')),
+          ),
+          info.description ? h('div', { className: 'pi-desc' }, info.description) : null,
+          h('div', { className: 'pi-note', style: { margin: '6px 0 4px' } }, t('schema')),
+          h('pre', { className: 'pi-pre', style: { maxHeight: '22vh' } }, JSON.stringify(info.parameters || {}, null, 2)),
+        ) : null,
+      )
+    }
+
+    function SectionDetail() {
+      const s = useStore()
+      const data = s.data
+      const row = (data.sections || []).find((item) => item.name === s.selSection)
+      if (!row) return h('div', { className: 'pi-detail pi-empty' }, t('sectionsHint'))
+      const staged = Object.prototype.hasOwnProperty.call(s.draft, row.name)
+      return h('div', { className: 'pi-detail' },
+        h('div', { className: 'pi-detail-head' },
+          h('span', { className: 'nm' }, row.name),
+          h('span', { className: 'pi-badge' }, 'order ' + row.order),
+          h('span', { className: 'pi-badge' }, fmt(row.tokens) + ' ' + t('tokens')),
+          row.muted ? h('span', { className: 'pi-badge warn' }, t('mutedTag')) : null,
+          row.edited && !row.muted ? h('span', { className: 'pi-badge' }, t('editedTag')) : null,
+          staged ? h('span', { className: 'pi-badge brand' }, t('pending')) : null,
+        ),
+        s.editing
+          ? h('div', null,
+            h('textarea', {
+              className: 'pi-ta',
+              spellCheck: false,
+              value: s.editText,
+              onChange: (event) => set({ editText: event.target.value }),
+            }),
+            h('div', { className: 'pi-actions' },
+              h('button', {
+                className: 'pi-btn pri',
+                onClick: () => stageEdit(row.name, s.editText),
+              }, t('saveDraft')),
+              h('button', { className: 'pi-btn', onClick: () => set({ editing: false }) }, t('cancel')),
+              h('button', { className: 'pi-btn danger', onClick: () => stageEdit(row.name, null) }, t('revert')),
+            ),
+          )
+          : h('div', null,
+            h('pre', { className: 'pi-pre' }, row.text || t('empty')),
+            h('div', { className: 'pi-actions' },
+              h('button', {
+                className: 'pi-btn',
+                onClick: () => set({ editing: true, editText: staged ? s.draft[row.name] : row.text }),
+              }, t('edit')),
+              h('button', {
+                className: 'pi-btn',
+                onClick: () => {
+                  const text = staged ? s.draft[row.name] : row.text
+                  stageEdit(row.name, text.trim() === '' ? row.text : '')
+                },
+              }, t('mute')),
+              staged || row.edited
+                ? h('button', { className: 'pi-btn danger', onClick: () => stageEdit(row.name, null) }, t('revert'))
+                : null,
+            ),
+          ),
+      )
+    }
+
+    function SectionsTab() {
+      const s = useStore()
+      const data = s.data
+      const q = s.q.trim().toLowerCase()
+      const rows = (data.sections || []).filter((row) => !q || row.name.toLowerCase().includes(q))
+      return h('div', { className: 'pi-body' },
+        h('div', { className: 'pi-toolbar' },
+          h('input', {
+            className: 'pi-search',
+            placeholder: t('search'),
+            value: s.q,
+            onChange: (event) => set({ q: event.target.value }),
+          }),
+          h('span', { className: 'pi-note' }, t('sectionsHint')),
+        ),
+        h('div', { className: 'pi-split' },
+          h('div', { className: 'pi-list' },
+            rows.map((row) => {
+              const staged = Object.prototype.hasOwnProperty.call(s.draft, row.name)
+              return h('div', {
+                key: row.name,
+                className: 'pi-row' + (row.name === s.selSection ? ' on' : ''),
+                onClick: () => set({ selSection: row.name, editing: false }),
+              },
+                h('span', { className: 'ord' }, String(row.order)),
+                h('span', { className: 'nm', title: row.name }, row.name),
+                row.muted ? h('span', { className: 'pi-badge warn' }, 'M') : null,
+                staged ? h('span', { className: 'dot' }) : null,
+                h('span', { className: 'tok' }, fmt(row.tokens)),
+              )
+            }),
+          ),
+          h(SectionDetail, null),
+        ),
+      )
+    }
+
+    function ContextsTab() {
+      const s = useStore()
+      const data = s.data
+      return h('div', { className: 'pi-body' },
+        h('div', { className: 'pi-toolbar' }, h('span', { className: 'pi-note' }, t('contextsHint'))),
+        h('div', { className: 'pi-scroll', style: { padding: '8px 18px 18px' } },
+          (data.contexts || []).map((row) => {
+            const key = 'c:' + row.name
+            const open = !!s.expanded[key]
+            return h('div', { key: row.name, style: { borderBottom: '1px solid var(--pi-line)' } },
+              h('div', {
+                style: { display: 'flex', alignItems: 'center', gap: 8, padding: '9px 2px', cursor: 'pointer' },
+                onClick: () => {
+                  const expanded = Object.assign({}, s.expanded)
+                  expanded[key] = !open
+                  set({ expanded })
+                },
+              },
+                h('span', { style: { color: 'var(--pi-dim)', fontSize: 10, width: 10 } }, open ? '▾' : '▸'),
+                h('span', { style: { fontFamily: MONO, fontSize: 12 } }, row.name),
+                h('span', { style: { flex: 1 } }),
+                h(Tok, { value: row.tokens }),
+              ),
+              open ? h('div', { style: { padding: '0 2px 10px 20px' } }, h('pre', { className: 'pi-pre' }, row.text || t('empty'))) : null,
+            )
+          }),
+        ),
+      )
+    }
+
+    function RenderedTab() {
+      const s = useStore()
+      const data = s.data
+      const [copied, setCopied] = useState(false)
+      return h('div', { className: 'pi-body' },
+        h('div', { className: 'pi-toolbar' },
+          h('span', { className: 'pi-note' }, t('renderedHint')),
+          h('span', { className: 'pi-count' }, fmt(data.totals.rendered) + ' ' + t('tokens')),
+          h('button', {
+            className: 'pi-btn',
+            onClick: async () => {
+              try {
+                await navigator.clipboard.writeText(data.rendered || '')
+                setCopied(true)
+                setTimeout(() => setCopied(false), 1500)
+              } catch {
+                /* clipboard blocked */
+              }
+            },
+          }, copied ? t('copied') : t('copy')),
+        ),
+        h('div', { className: 'pi-scroll', style: { padding: '12px 18px 18px' } },
+          h('pre', { className: 'pi-pre', style: { maxHeight: 'none' } }, data.rendered || t('empty')),
+        ),
+      )
+    }
+
+    function Footer() {
+      const s = useStore()
+      const pending = pendingOf(s)
+      const parts = []
+      if (pending.hide.length) parts.push(t('hiddenCount') + ' ' + pending.hide.length + ' (−' + fmt(pending.tokens) + ')')
+      if (pending.restore.length) parts.push(t('showAll') + ' ' + pending.restore.length)
+      if (pending.edits.length) parts.push(t('editedTag') + ' ' + pending.edits.length)
+      return h('div', { className: 'pi-foot' },
+        h('span', { className: 'pi-note' + (pending.any ? ' warn' : '') },
+          pending.any ? t('pending') + '：' + parts.join(' · ') : t('noPending'),
+        ),
+        h('span', { className: 'pi-spacer' }),
+        pending.any || s.data.hidden.length || s.data.edited.length
+          ? h('button', { className: 'pi-btn danger', disabled: s.busy, onClick: resetAll }, t('resetAll'))
+          : null,
+        h('button', { className: 'pi-btn pri', disabled: !pending.any || s.busy, onClick: apply },
+          s.busy ? t('busy') : t('apply')),
+      )
+    }
+
+    function Drawer() {
+      const s = useStore()
+      useStyles()
+
+      useEffect(() => {
+        if (!s.open) return undefined
+        const onKey = (event) => {
+          if (event.key === 'Escape') set({ open: false })
+        }
+        window.addEventListener('keydown', onKey)
+        return () => window.removeEventListener('keydown', onKey)
+      }, [s.open])
+
+      if (!s.open) return null
+      const data = s.data
+
+      const tabs = data ? [
+        { id: 'tools', label: t('tabTools'), n: (data.tools || []).length },
+        { id: 'sections', label: t('tabSections'), n: (data.sections || []).length },
+        { id: 'contexts', label: t('tabContexts'), n: (data.contexts || []).length },
+        { id: 'rendered', label: t('tabRendered'), n: null },
+      ] : []
+
+      const body = s.loading
+        ? h('div', { className: 'pi-empty' }, t('loading'))
+        : s.error
+          ? h('div', { className: 'pi-empty' },
+            h('b', null, t('error')),
+            h('div', { style: { fontFamily: MONO, fontSize: 12, color: 'var(--pi-err)' } }, s.error),
+            h('div', { style: { marginTop: 8 } }, t('noAgent')),
+            h('div', { className: 'pi-actions' },
+              h('button', { className: 'pi-btn pri', onClick: () => load(s.sessionId) }, t('retry')),
+            ),
+          )
+          : data
+            ? h('div', { className: 'pi-body' },
+              h(Summary, { data }),
+              h('div', { className: 'pi-tabs' },
+                tabs.map((tab) => h('button', {
+                  key: tab.id,
+                  className: 'pi-tab' + (s.tab === tab.id ? ' on' : ''),
+                  onClick: () => set({ tab: tab.id }),
+                }, tab.label, tab.n !== null ? h('span', { className: 'n' }, String(tab.n)) : null)),
+              ),
+              s.tab === 'tools' ? h(ToolsTab, null)
+                : s.tab === 'sections' ? h(SectionsTab, null)
+                  : s.tab === 'contexts' ? h(ContextsTab, null)
+                    : h(RenderedTab, null),
+              s.notice ? h('div', { className: 'pi-foot' }, h('span', { className: 'pi-note warn' }, s.notice)) : null,
+              h(Footer, null),
+            )
+            : h('div', { className: 'pi-empty' }, t('loading'))
+
+      return h('div', { className: 'pi-overlay pi-root', 'data-theme': s.theme },
+        h('div', { className: 'pi-scrim', onClick: () => set({ open: false }) }),
+        h('aside', { className: 'pi-panel' },
+          h('div', { className: 'pi-head' },
+            h('span', { className: 'pi-title' }, t('title')),
+            s.sessionId ? h('span', { className: 'pi-tag', title: s.sessionId }, s.sessionId.replace(/^session-/, '').slice(0, 8)) : null,
+            data ? h('span', { className: 'pi-tag' }, t('estimated')) : null,
+
+            h('button', {
+              className: 'pi-chip' + (s.uiTheme ? ' on' : ''),
+              title: t('uiThemeHint'),
+              onClick: toggleUiTheme,
+            }, s.uiTheme ? t('uiThemeOn') : t('uiThemeOff')),
+            h('span', { className: 'pi-spacer' }),
+            h('button', { className: 'pi-icon', title: t('refresh'), onClick: () => load(s.sessionId) }, '↻'),
+            h('button', { className: 'pi-icon', title: t('close'), onClick: () => set({ open: false }) }, '✕'),
+          ),
+          body,
+        ),
+      )
+    }
+
+    function Trigger(props) {
+      const s = useStore()
+      const sessionId = props.sessionId
+      const active = s.open && s.sessionId === sessionId
+      useStyles()
+      return h('button', {
+        className: 'pi-trigger' + (active ? ' on' : ''),
+        title: t('title'),
+        onClick: () => {
+          set({ open: true, sessionId, tab: s.sessionId === sessionId ? s.tab : 'tools' })
+          load(sessionId)
+        },
+      },
+        h('svg', {
+          width: 12, height: 12, viewBox: '0 0 16 16', fill: 'none',
+          stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round',
+        },
+          h('circle', { cx: 7, cy: 7, r: 4.2 }),
+          h('path', { d: 'M10.2 10.2 14 14' }),
+        ),
+        h('span', null, t('open')),
+      )
+    }
+
+    // -------------------------------------------------------------- lifecycle
+
+    return {
+      inject: ['slots', 'locale'],
+      apply(ctx) {
+        applyUiTheme(snap.uiTheme)
+        try {
+          translate = ctx.locale.bind(NS)
+        } catch {
+          translate = null
+        }
+
+        ctx.effect(() => {
+          try {
+            return ctx.locale.register(NS, { zh: DICT.zh, en: DICT.en })
+          } catch {
+            return () => {}
+          }
+        }, 'warm-paper: dictionaries')
+
+        ctx.slots.inject('conversation.input.right', () => ctx.slots.register({
+          name: 'conversation.input.right',
+          id: 'warm-paper.trigger',
+          order: 20,
+          inject: (sessionId) => ({ sessionId }),
+        }, Trigger))
+
+        ctx.slots.inject('shell.overlay', () => ctx.slots.register({
+          name: 'shell.overlay',
+          id: 'warm-paper.drawer',
+          order: 200,
+        }, Drawer))
+      },
+    }
+  },
+})

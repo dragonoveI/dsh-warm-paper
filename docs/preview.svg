@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540" width="960" height="540" role="img" aria-label="Warm-paper prompt drawer preview">
+  <rect width="960" height="540" fill="#f0ead9"/>
+  <rect x="0" y="0" width="960" height="540" fill="#23201a" opacity="0.18"/>
+  <rect x="300" y="0" width="660" height="540" fill="#f8f4ea"/>
+  <rect x="300" y="0" width="660" height="54" fill="#fffdf8"/>
+  <line x1="300" y1="54" x2="960" y2="54" stroke="#e4ddcd"/>
+  <text x="324" y="34" font-family="Segoe UI, PingFang SC, sans-serif" font-size="17" font-weight="600" fill="#232019">提示词体检</text>
+  <rect x="452" y="18" width="86" height="20" rx="10" fill="#efe8d9" stroke="#e4ddcd"/>
+  <text x="464" y="32" font-family="Segoe UI, sans-serif" font-size="11" fill="#6b6455">cc935513</text>
+  <rect x="300" y="54" width="660" height="76" fill="#f8f4ea"/>
+  <text x="324" y="82" font-family="Segoe UI, sans-serif" font-size="11" fill="#6b6455">系统提示词</text>
+  <text x="324" y="108" font-family="Segoe UI, sans-serif" font-size="20" font-weight="600" fill="#232019">1.8k</text>
+  <text x="408" y="82" font-family="Segoe UI, sans-serif" font-size="11" fill="#6b6455">工具</text>
+  <text x="408" y="108" font-family="Segoe UI, sans-serif" font-size="20" font-weight="600" fill="#232019">19.5k</text>
+  <text x="492" y="82" font-family="Segoe UI, sans-serif" font-size="11" fill="#6b6455">合计</text>
+  <text x="492" y="108" font-family="Segoe UI, sans-serif" font-size="20" font-weight="600" fill="#2f5d4a">21.3k</text>
+  <rect x="600" y="96" width="340" height="8" rx="4" fill="#efe8d9"/>
+  <rect x="600" y="96" width="26" height="8" rx="4" fill="#2f5d4a"/>
+  <rect x="628" y="96" width="308" height="8" rx="4" fill="#94631a"/>
+  <line x1="300" y1="130" x2="960" y2="130" stroke="#e4ddcd"/>
+  <text x="324" y="153" font-family="Segoe UI, sans-serif" font-size="12.5" fill="#2f5d4a" font-weight="600">工具</text>
+  <text x="400" y="153" font-family="Segoe UI, sans-serif" font-size="12.5" fill="#6b6455">提示词分段</text>
+  <text x="490" y="153" font-family="Segoe UI, sans-serif" font-size="12.5" fill="#6b6455">上下文</text>
+  <line x1="316" y1="164" x2="356" y2="164" stroke="#2f5d4a" stroke-width="2"/>
+  <line x1="300" y1="165" x2="960" y2="165" stroke="#e4ddcd"/>
+  <g font-family="ui-monospace, Consolas, monospace" font-size="12" fill="#232019">
+    <rect x="318" y="240" width="300" height="26" rx="7" fill="#fffdf8" stroke="#e4ddcd"/>
+    <text x="330" y="257" fill="#9a9181">搜索名称…</text>
+  </g>
+  <text x="326" y="200" font-family="Segoe UI, sans-serif" font-size="11" fill="#6b6455" letter-spacing="0.6">文件 · 7 · 1.2k tok</text>
+  <rect x="318" y="212" width="624" height="86" rx="10" fill="#fffdf8" stroke="#e4ddcd"/>
+  <g font-family="ui-monospace, Consolas, monospace" font-size="12" fill="#232019">
+    <rect x="330" y="226" width="13" height="13" rx="3" fill="#2f5d4a"/>
+    <text x="352" y="237">edit</text>
+    <text x="520" y="237" fill="#94631a" font-weight="600">288</text>
+    <rect x="330" y="252" width="13" height="13" rx="3" fill="#2f5d4a"/>
+    <text x="352" y="263">write</text>
+    <text x="520" y="263" fill="#6b6455">214</text>
+    <rect x="330" y="278" width="13" height="13" rx="3" fill="#2f5d4a"/>
+    <text x="352" y="289">read</text>
+    <text x="520" y="289" fill="#6b6455">110</text>
+    <text x="600" y="237">pwsh</text>
+    <text x="852" y="237" fill="#94631a" font-weight="600">874</text>
+  </g>
+  <line x1="300" y1="480" x2="960" y2="480" stroke="#e4ddcd"/>
+  <text x="324" y="506" font-family="Segoe UI, sans-serif" font-size="12" fill="#94631a">待应用：隐藏 2 (−1.1k)</text>
+  <rect x="742" y="490" width="92" height="28" rx="8" fill="#fffdf8" stroke="#d7cebd"/>
+  <text x="756" y="509" font-family="Segoe UI, sans-serif" font-size="12" fill="#232019">全部还原</text>
+  <rect x="844" y="490" width="98" height="28" rx="8" fill="#2f5d4a"/>
+  <text x="860" y="509" font-family="Segoe UI, sans-serif" font-size="12" fill="#ffffff">应用改动</text>
+</svg>
