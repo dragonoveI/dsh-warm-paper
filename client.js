@@ -264,12 +264,9 @@ html body[data-ds-dark-theme] {
         presetSave: '存为方案',
         presetDelete: '删方案',
         presetSaved: '已存方案「{name}」',
-        themePaper: '纸色',
         uiThemeOn: '界面·暖',
         uiThemeOff: '界面·原',
         uiThemeHint: '整个界面用暖纸色 / 恢复原配色',
-        themeAuto: '随界面',
-        themeHint: '暖纸 / 跟随界面',
         usageFailed: '读取用量失败',
         apply: '应用改动',
         resetAll: '全部还原',
@@ -344,12 +341,9 @@ html body[data-ds-dark-theme] {
         presetSave: 'Save',
         presetDelete: 'Delete',
         presetSaved: 'Saved preset "{name}"',
-        themePaper: 'Paper',
         uiThemeOn: 'UI·warm',
         uiThemeOff: 'UI·stock',
         uiThemeHint: 'Warm paper for the whole interface / restore the stock palette',
-        themeAuto: 'Match UI',
-        themeHint: 'Warm paper / match interface',
         usageFailed: 'Usage read failed',
         apply: 'Apply',
         resetAll: 'Reset all',
@@ -422,7 +416,6 @@ html body[data-ds-dark-theme] {
       infoTool: null,
       onlyHidden: false,
       expanded: {},
-      theme: 'auto',
       uiTheme: uiThemeOn(),
       usage: null,
       usageLoading: false,
@@ -586,22 +579,6 @@ html body[data-ds-dark-theme] {
 
     // ---- theme / usage / presets (client-local prefs live in localStorage) ----
 
-    function readTheme() {
-      try {
-        return localStorage.getItem('pi.theme') === 'auto' ? 'auto' : 'paper'
-      } catch (err) {
-        return 'paper'
-      }
-    }
-
-    function writeTheme(value) {
-      try {
-        localStorage.setItem('pi.theme', value)
-      } catch (err) {
-        /* private mode */
-      }
-    }
-
     function readPresets() {
       try {
         const raw = readPref('presets')
@@ -726,21 +703,6 @@ html body[data-ds-dark-theme] {
   font-size: 13px;
   line-height: 1.55;
   font-variant-numeric: tabular-nums;
-}
-.pi-root[data-theme="paper"] {
-  --pi-text: #232019;
-  --pi-dim: #6b6455;
-  --pi-faint: #9a9181;
-  --pi-line: #e4ddcd;
-  --pi-line-2: #d7cebd;
-  --pi-bg: #f8f4ea;
-  --pi-panel: #fffdf8;
-  --pi-sub: #efe8d9;
-  --pi-brand: #2f5d4a;
-  --pi-brand-soft: #e8efe7;
-  --pi-warn: #94631a;
-  --pi-err: #a83a30;
-  --pi-ok: #2f7a5b;
 }
 .pi-overlay { position: fixed; inset: 0; z-index: 2147483000; pointer-events: none; }
 .pi-scrim { position: absolute; inset: 0; background: rgba(0,0,0,.22); pointer-events: auto; }
@@ -1430,7 +1392,7 @@ html body[data-ds-dark-theme] {
             )
             : h('div', { className: 'pi-empty' }, t('loading'))
 
-      return h('div', { className: 'pi-overlay pi-root', 'data-theme': s.theme },
+      return h('div', { className: 'pi-overlay pi-root' },
         h('div', { className: 'pi-scrim', onClick: () => set({ open: false }) }),
         h('aside', { className: 'pi-panel' },
           h('div', { className: 'pi-head' },
@@ -1481,7 +1443,16 @@ html body[data-ds-dark-theme] {
     return {
       inject: ['slots', 'locale'],
       apply(ctx) {
-        applyUiTheme(snap.uiTheme)
+        // The palette is a resource like any other: registered in an effect so
+        // disabling or reloading the plugin puts the stock colours back.
+        ctx.effect(() => {
+          applyUiTheme(snap.uiTheme)
+          return () => {
+            if (typeof document === 'undefined') return
+            const node = document.getElementById('dsh-warm-paper-ui')
+            if (node) node.remove()
+          }
+        }, 'warm-paper: palette')
         try {
           translate = ctx.locale.bind(NS)
         } catch {
