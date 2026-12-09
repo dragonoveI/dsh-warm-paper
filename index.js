@@ -1,5 +1,5 @@
 /**
- * Prompt Inspector — Host half.
+ * Warm-paper prompt drawer — Host half.
  *
  * Exposes a tiny same-origin HTTP surface that reports the *effective* prompt
  * assembly of one live agent (sections, context blocks, tool schemas, token
@@ -15,7 +15,7 @@
  * (or disposing the agent) restores the untouched prompt.
  */
 
-const ROUTE = '/prompt-inspector'
+const ROUTE = '/warm-paper'
 const MAX_BODY = 8 * 1024 * 1024
 
 /** agentId -> { edits: Map<name, {text, order}>, hidden: Set<name>, toolMeta: Map, disposers: [] } */
@@ -116,7 +116,7 @@ function readBody(req) {
   })
 }
 
-const GUARD_HEADER = 'x-prompt-inspector'
+const GUARD_HEADER = 'x-warm-paper'
 
 function forbidden(message) {
   const err = new Error(message)
@@ -140,7 +140,7 @@ function isLoopbackName(hostname) {
 }
 
 /**
- * Confused-deputy fence for the whole `/prompt-inspector` surface.
+ * Confused-deputy fence for the whole `/warm-paper` surface.
  *
  * This route is mounted straight on the webserver, so it does not sit behind the
  * harness's own `/api` Host/Origin fence. Two browser paths stay open without one:
@@ -487,7 +487,7 @@ async function handle(ctx, req, res) {
   }
 }
 
-export const name = 'prompt-inspector'
+export const name = 'warm-paper'
 export const inject = ['systemPrompt', 'tools', 'agents', 'webServer']
 
 export function apply(ctx) {

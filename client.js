@@ -1,5 +1,5 @@
 /**
- * Prompt Inspector — Client half (UI rewrite).
+ * Warm-paper prompt drawer — Client half (UI rewrite).
  *
  * Reworked after the solo harness UI: grouped tool list with family chips,
  * quick presets, search, staged changes and an explicit apply step, a
@@ -160,11 +160,7 @@ html body[data-ds-dark-theme] {
 `
 
     function uiThemeOn() {
-      try {
-        return localStorage.getItem('pi.uiTheme') !== 'off'
-      } catch (err) {
-        return true
-      }
+      return readPref('uiTheme') !== 'off'
     }
 
     function applyUiTheme(on) {
@@ -184,13 +180,44 @@ html body[data-ds-dark-theme] {
 
     function toggleUiTheme() {
       const next = !snap.uiTheme
+      writePref('uiTheme', next ? 'on' : 'off')
+      applyUiTheme(next)
+      set({ uiTheme: next })
+    }
+
+    // ------------------------------------------------------------ prefs
+    //
+    // Own namespace only: everything lives under `wp.*`. The first release was a
+    // fork of dsh-prompt-inspector and used its `pi.*` keys and `pi-style`
+    // stylesheet id, which silently shared state with that plugin when both were
+    // installed. `legacy` lets an existing profile keep its settings once.
+
+    const PREF_KEYS = {
+      uiTheme: ['wp.uiTheme', 'pi.uiTheme'],
+      presets: ['wp.presets', 'pi.presets'],
+    }
+
+    function readPref(name) {
+      const [key, legacy] = PREF_KEYS[name]
       try {
-        localStorage.setItem('pi.uiTheme', next ? 'on' : 'off')
+        const value = localStorage.getItem(key)
+        if (value !== null) return value
+        if (!legacy) return null
+        const old = localStorage.getItem(legacy)
+        if (old !== null) localStorage.setItem(key, old)
+        return old
+      } catch (err) {
+        return null
+      }
+    }
+
+    function writePref(name, value) {
+      const key = PREF_KEYS[name][0]
+      try {
+        localStorage.setItem(key, value)
       } catch (err) {
         /* private mode */
       }
-      applyUiTheme(next)
-      set({ uiTheme: next })
     }
     const NS = 'warm-paper'
     const MONO = 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace'
@@ -432,8 +459,8 @@ html body[data-ds-dark-theme] {
 
     async function api(path, options) {
       const opts = options || {}
-      const headers = Object.assign({ 'x-prompt-inspector': '1' }, opts.headers || {})
-      const response = await fetch('/prompt-inspector' + path, Object.assign({
+      const headers = Object.assign({ 'x-warm-paper': '1' }, opts.headers || {})
+      const response = await fetch('/warm-paper' + path, Object.assign({
         credentials: 'same-origin',
         cache: 'no-store',
       }, opts, { headers }))
@@ -577,7 +604,7 @@ html body[data-ds-dark-theme] {
 
     function readPresets() {
       try {
-        const raw = localStorage.getItem('pi.presets')
+        const raw = readPref('presets')
         const list = raw ? JSON.parse(raw) : []
         return Array.isArray(list)
           ? list.filter((item) => item && typeof item.name === 'string' && Array.isArray(item.keep))
@@ -588,11 +615,7 @@ html body[data-ds-dark-theme] {
     }
 
     function writePresets(list) {
-      try {
-        localStorage.setItem('pi.presets', JSON.stringify(list))
-      } catch (err) {
-        /* private mode */
-      }
+      writePref('presets', JSON.stringify(list))
     }
 
     async function loadUsage(sessionId) {
@@ -934,13 +957,13 @@ html body[data-ds-dark-theme] {
     function useStyles() {
       useEffect(() => {
         if (typeof document === 'undefined') return undefined
-        if (document.getElementById('pi-style')) return undefined
+        if (document.getElementById('wp-style')) return undefined
         const el = document.createElement('style')
-        el.id = 'pi-style'
+        el.id = 'wp-style'
         el.textContent = CSS
         document.head.appendChild(el)
         return () => {
-          const node = document.getElementById('pi-style')
+          const node = document.getElementById('wp-style')
           if (node) node.remove()
         }
       }, [])

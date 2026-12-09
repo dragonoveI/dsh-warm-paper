@@ -44,9 +44,9 @@ Refresh the page; the 「提示词」 chip sits to the right of the composer.
 
 ## Design notes
 
-- Host half registers one guarded HTTP prefix (`/prompt-inspector`): `GET /snapshot`,
+- Host half registers one guarded HTTP prefix (`/warm-paper`): `GET /snapshot`,
   `GET /usage`, `POST /apply`, `POST /reset`. The fence pins the loopback `Host`,
-  rejects cross-site `Sec-Fetch-Site`/`Origin`, and requires `x-prompt-inspector: 1`.
+  rejects cross-site `Sec-Fetch-Site`/`Origin`, and requires `x-warm-paper: 1`.
 - Tools are hidden with `agent.ctx.tools.restrict({ deny })`; sections are rewritten by
   registering a same-name shadow on the agent context — never by touching the
   assembly waterfall. Both dispose with the agent.
