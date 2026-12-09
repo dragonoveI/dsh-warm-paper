@@ -355,12 +355,23 @@ async function applyEdits(ctx, body) {
   }
   st.edits = nextEdits
 
-  const requested = Array.isArray(body.hidden) ? body.hidden : []
-  const deny = [...new Set(requested.filter((name) => typeof name === 'string'))]
+  // Hiding is a delta against this session's authoritative set, not a full
+  // replacement: two tabs that stage different tools no longer overwrite each
+  // other's work. A caller that still posts `hidden` is honoured as a full
+  // replacement for compatibility.
+  const listOf = (value) => [...new Set((Array.isArray(value) ? value : []).filter((name) => typeof name === 'string'))]
+  const next = new Set(st.hidden)
+  for (const name of listOf(body.restore)) next.delete(name)
+  for (const name of listOf(body.hide)) next.add(name)
+  if (Array.isArray(body.hidden)) {
+    next.clear()
+    for (const name of listOf(body.hidden)) next.add(name)
+  }
+
   const skipped = []
   const hiddenSet = new Set()
   st.unrestrictable = new Set()
-  for (const name of deny) {
+  for (const name of next) {
     try {
       st.disposers.push(agent.ctx.tools.restrict({ deny: [name] }))
       hiddenSet.add(name)
@@ -439,11 +450,34 @@ function usageOf(ctx, sessionId, turns) {
   }
 }
 
+/**
+ * Drop per-session state whose agent is gone.
+ *
+ * `stores` is keyed by agent id and holds the captured tool schemas plus the
+ * section shadows; a desktop process that runs for days would otherwise keep
+ * every session it ever inspected. Cheap enough to run on each request.
+ */
+function pruneStores(ctx) {
+  if (stores.size === 0) return
+  let live
+  try {
+    live = new Set(ctx.agents.list().map((agent) => agent.id))
+  } catch {
+    return
+  }
+  for (const [id, st] of stores) {
+    if (live.has(id)) continue
+    disposeAll(st)
+    stores.delete(id)
+  }
+}
+
 async function handle(ctx, req, res) {
   const url = new URL(req.url || '/', 'http://localhost')
   const path = url.pathname.slice(ROUTE.length) || '/'
   try {
     assertTrusted(ctx, req)
+    pruneStores(ctx)
     if (req.method === 'GET' && (path === '/' || path === '/snapshot')) {
       const sessionId = url.searchParams.get('session')
       if (!sessionId) {

@@ -525,13 +525,17 @@ html body[data-ds-dark-theme] {
       if (!current.data || !current.sessionId) return
       set({ busy: true, error: null, notice: null })
       try {
+        const pending = pendingOf(current)
         const data = await api('/apply', {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify({
             sessionId: current.sessionId,
             edits: Object.keys(current.draft).map((name) => ({ name, text: current.draft[name] })),
-            hidden: Object.keys(current.hidden).filter((name) => current.hidden[name]),
+            // Deltas, not the whole set: another tab may have staged its own
+            // changes against the same session in the meantime.
+            hide: pending.hide,
+            restore: pending.restore,
           }),
         })
         const problems = []

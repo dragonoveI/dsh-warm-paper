@@ -50,6 +50,9 @@ Refresh the page; the 「提示词」 chip sits to the right of the composer.
 - Tools are hidden with `agent.ctx.tools.restrict({ deny })`; sections are rewritten by
   registering a same-name shadow on the agent context — never by touching the
   assembly waterfall. Both dispose with the agent.
+- `apply` posts `hide` / `restore` deltas, so two tabs staging different tools on
+  the same session merge instead of overwriting each other; state whose agent is
+  gone is pruned on the next request.
 - `usage` is folded from `session.snapshotEvents()` over a turn window; no session
   event is written by this plugin, so logs stay readable by stock DSH.
 
