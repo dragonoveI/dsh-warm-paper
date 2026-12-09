@@ -409,7 +409,8 @@ html body[data-ds-dark-theme] {
       error: null,
       notice: null,
       tab: 'tools',
-      q: '',
+      qTools: '',
+      qSections: '',
       selSection: null,
       editing: false,
       editText: '',
@@ -723,6 +724,7 @@ html body[data-ds-dark-theme] {
   pointer-events: auto;
   overflow: hidden;
 }
+.pi-panel:focus { outline: none; }
 .pi-head {
   display: flex; align-items: center; gap: 10px;
   padding: 14px 18px; flex: 0 0 auto;
@@ -1046,9 +1048,16 @@ html body[data-ds-dark-theme] {
       useEffect(() => {
         if (!s.usage && !s.usageLoading && s.sessionId) loadUsage(s.sessionId)
       }, [s.sessionId])
-      const q = s.q.trim().toLowerCase()
-      const rows = (data.tools || []).filter((row) => (!q || row.name.toLowerCase().includes(q)) && (!s.onlyHidden || s.hidden[row.name]))
-      const groups = groupTools(rows, s.sort, data.familyOrder)
+      const q = s.qTools.trim().toLowerCase()
+      const { groups, scoped } = useMemo(() => {
+        const rows = (data.tools || []).filter(
+          (row) => (!q || row.name.toLowerCase().includes(q)) && (!s.onlyHidden || s.hidden[row.name]),
+        )
+        return {
+          groups: groupTools(rows, s.sort, data.familyOrder),
+          scoped: rows.filter((row) => row.restrictable).map((row) => row.name),
+        }
+      }, [data.tools, data.familyOrder, q, s.onlyHidden, s.hidden, s.sort])
       const visible = (data.tools || []).filter((row) => !s.hidden[row.name])
       const hiddenRows = (data.tools || []).filter((row) => s.hidden[row.name])
       const hiddenTokens = hiddenRows.reduce((sum, row) => sum + row.tokens, 0)
@@ -1060,11 +1069,12 @@ html body[data-ds-dark-theme] {
         .sort((a, b) => b.tokens - a.tokens)
         .slice(0, 5)
       const top5Tokens = top5.reduce((sum, row) => sum + row.tokens, 0)
-      const names = (data.tools || []).filter((row) => row.restrictable).map((row) => row.name)
+      // Bulk actions apply to what the search / filter currently shows, so
+      // “全部隐藏” after typing `ego` cannot wipe the rest of the list.
       const pick = (keep) => {
         const hidden = Object.assign({}, s.hidden)
-        for (const name of names) {
-          if (keep.indexOf(name) >= 0 || !keep) delete hidden[name]
+        for (const name of scoped) {
+          if (keep.indexOf(name) >= 0) delete hidden[name]
           else hidden[name] = true
         }
         set({ hidden })
@@ -1074,11 +1084,12 @@ html body[data-ds-dark-theme] {
         h('div', { className: 'pi-toolbar' },
           h('input', {
             className: 'pi-search',
+            'aria-label': t('search'),
             placeholder: t('search'),
-            value: s.q,
-            onChange: (event) => set({ q: event.target.value }),
+            value: s.qTools,
+            onChange: (event) => set({ qTools: event.target.value }),
           }),
-          h('button', { className: 'pi-chip', onClick: () => pick(names) }, t('all')),
+          h('button', { className: 'pi-chip', onClick: () => pick(scoped) }, t('all')),
           h('button', { className: 'pi-chip', onClick: () => pick([]) }, t('none')),
           h('button', { className: 'pi-chip', onClick: () => pick((data.kits && data.kits.readonly) || []) }, t('readonly')),
           h('button', { className: 'pi-chip', onClick: () => pick((data.kits && data.kits.lean) || []) }, t('lean')),
@@ -1215,15 +1226,16 @@ html body[data-ds-dark-theme] {
     function SectionsTab() {
       const s = useStore()
       const data = s.data
-      const q = s.q.trim().toLowerCase()
+      const q = s.qSections.trim().toLowerCase()
       const rows = (data.sections || []).filter((row) => !q || row.name.toLowerCase().includes(q))
       return h('div', { className: 'pi-body' },
         h('div', { className: 'pi-toolbar' },
           h('input', {
             className: 'pi-search',
             placeholder: t('search'),
-            value: s.q,
-            onChange: (event) => set({ q: event.target.value }),
+            'aria-label': t('search'),
+            value: s.qSections,
+            onChange: (event) => set({ qSections: event.target.value }),
           }),
           h('span', { className: 'pi-note' }, t('sectionsHint')),
         ),
@@ -1317,6 +1329,7 @@ html body[data-ds-dark-theme] {
         h('span', { className: 'pi-note' + (pending.any ? ' warn' : '') },
           pending.any ? t('pending') + '：' + parts.join(' · ') : t('noPending'),
         ),
+        s.notice ? h('span', { className: 'pi-note warn', role: 'status' }, s.notice) : null,
         h('span', { className: 'pi-spacer' }),
         pending.any || s.data.hidden.length || s.data.edited.length
           ? h('button', { className: 'pi-btn danger', disabled: s.busy, onClick: resetAll }, t('resetAll'))
@@ -1328,16 +1341,53 @@ html body[data-ds-dark-theme] {
 
     function Drawer() {
       const s = useStore()
+      const panelRef = useRef(null)
       useStyles()
+
+      // Modal focus handling: move focus into the drawer on open, give it back
+      // to whatever the user was typing in on close.
+      useEffect(() => {
+        if (!s.open) return undefined
+        const previous = document.activeElement
+        const node = panelRef.current
+        if (node) node.focus()
+        return () => {
+          if (previous && typeof previous.focus === 'function') previous.focus()
+        }
+      }, [s.open])
 
       useEffect(() => {
         if (!s.open) return undefined
         const onKey = (event) => {
-          if (event.key === 'Escape') set({ open: false })
+          if (event.key === 'Escape') {
+            // First Escape leaves the editor, the second closes the drawer: the
+            // draft is never dropped by a stray key press.
+            if (s.editing) {
+              set({ editing: false, editText: '' })
+              return
+            }
+            set({ open: false })
+            return
+          }
+          if (event.key !== 'Tab') return
+          const panel = panelRef.current
+          if (!panel) return
+          const focusable = Array.from(panel.querySelectorAll('button, input, select, textarea, [tabindex]:not([tabindex="-1"])'))
+            .filter((node) => !node.disabled && node.offsetParent !== null)
+          if (!focusable.length) return
+          const first = focusable[0]
+          const last = focusable[focusable.length - 1]
+          if (event.shiftKey && document.activeElement === first) {
+            event.preventDefault()
+            last.focus()
+          } else if (!event.shiftKey && document.activeElement === last) {
+            event.preventDefault()
+            first.focus()
+          }
         }
         window.addEventListener('keydown', onKey)
         return () => window.removeEventListener('keydown', onKey)
-      }, [s.open])
+      }, [s.open, s.editing])
 
       if (!s.open) return null
       const data = s.data
@@ -1374,14 +1424,20 @@ html body[data-ds-dark-theme] {
                 : s.tab === 'sections' ? h(SectionsTab, null)
                   : s.tab === 'contexts' ? h(ContextsTab, null)
                     : h(RenderedTab, null),
-              s.notice ? h('div', { className: 'pi-foot' }, h('span', { className: 'pi-note warn' }, s.notice)) : null,
               h(Footer, null),
             )
             : h('div', { className: 'pi-empty' }, t('loading'))
 
       return h('div', { className: 'pi-overlay pi-root' },
         h('div', { className: 'pi-scrim', onClick: () => set({ open: false }) }),
-        h('aside', { className: 'pi-panel' },
+        h('aside', {
+          className: 'pi-panel',
+          role: 'dialog',
+          'aria-modal': 'true',
+          'aria-label': t('title'),
+          tabIndex: -1,
+          ref: panelRef,
+        },
           h('div', { className: 'pi-head' },
             h('span', { className: 'pi-title' }, t('title')),
             s.sessionId ? h('span', { className: 'pi-tag', title: s.sessionId }, s.sessionId.replace(/^session-/, '').slice(0, 8)) : null,
