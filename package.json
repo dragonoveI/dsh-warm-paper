@@ -6,7 +6,7 @@
   "icon": "icon.svg",
   "main": "index.js",
   "scripts": {
-    "test": "node --test test/toolset.test.js test/usage.test.js test/fence.test.js test/prompt.test.js"
+    "test": "node --test test/toolset.test.js test/usage.test.js test/fence.test.js test/prompt.test.js test/http.test.js"
   },
   "exports": {
     ".": "./index.js",

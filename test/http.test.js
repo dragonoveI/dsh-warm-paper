@@ -1,0 +1,115 @@
+import test, { beforeEach } from 'node:test'
+import assert from 'node:assert/strict'
+
+import { apply as mountHost } from '../index.js'
+import { disposeEverything } from '../lib/prompt.js'
+
+/**
+ * Mount the host half against a fake plugin context and drive it through its own
+ * route table. This is the closest thing to a smoke test without a live DSH: it
+ * proves the fence, the routing and the snapshot shape still line up.
+ */
+
+const HOST = '127.0.0.1:51659'
+
+function fakeAgent() {
+  return {
+    id: 's1',
+    options: { title: 'demo' },
+    session: { title: 'demo', snapshotEvents: () => [] },
+    ctx: {
+      systemPrompt: { section: () => () => {} },
+      tools: { restrict: () => () => {} },
+    },
+  }
+}
+
+function mount() {
+  const agent = fakeAgent()
+  const routes = []
+  const ctx = {
+    effect: (fn) => fn(),
+    webServer: {
+      register: (spec) => {
+        routes.push(spec)
+        return () => {}
+      },
+      getOrigin: () => 'http://' + HOST,
+    },
+    agents: { get: (id) => (id === agent.id ? agent : undefined), list: () => [agent] },
+    systemPrompt: {
+      assemble: async () => ({
+        sections: [{ name: 'identity', text: 'you are a test', order: 0 }],
+        contexts: [],
+        tools: [{ name: 'read', description: 'read a file', parameters: { type: 'object' } }],
+        variables: {},
+      }),
+      layers: { merge: () => new Map() },
+      getSectionOrder: () => 0,
+    },
+  }
+  mountHost(ctx)
+  return routes[0].handler
+}
+
+function call(handler, { method = 'GET', url, headers = {} }) {
+  const res = {
+    status: 0,
+    body: '',
+    writeHead(status) {
+      this.status = status
+    },
+    end(body) {
+      this.body = body || ''
+    },
+  }
+  const req = { method, url, headers: Object.assign({ host: HOST, 'x-warm-paper': '1' }, headers) }
+  return handler(req, res).then(() => res)
+}
+
+beforeEach(() => disposeEverything())
+
+test('GET /snapshot returns the annotated assembly', async () => {
+  const handler = mount()
+  const res = await call(handler, { url: '/warm-paper/snapshot?session=s1' })
+
+  assert.equal(res.status, 200)
+  const body = JSON.parse(res.body)
+  assert.equal(body.sessionId, 's1')
+  assert.equal(body.tools[0].family, '文件')
+  assert.ok(Array.isArray(body.familyOrder))
+  assert.equal(body.totals.tools > 0, true)
+})
+
+test('the guard header is enforced on every route', async () => {
+  const handler = mount()
+  const res = await call(handler, { url: '/warm-paper/snapshot?session=s1', headers: { 'x-warm-paper': '0' } })
+  assert.equal(res.status, 403)
+})
+
+test('a malformed body is a 400, not a 500', async () => {
+  const handler = mount()
+  const req = { method: 'POST', url: '/warm-paper/apply', headers: { host: HOST, 'x-warm-paper': '1' } }
+  req.on = (event, fn) => {
+    if (event === 'data') fn(Buffer.from('{not json'))
+    if (event === 'end') fn()
+  }
+  const res = {
+    status: 0,
+    body: '',
+    writeHead(status) {
+      this.status = status
+    },
+    end(body) {
+      this.body = body || ''
+    },
+  }
+  await handler(req, res)
+  assert.equal(res.status, 400)
+})
+
+test('unknown paths are a 404', async () => {
+  const handler = mount()
+  const res = await call(handler, { url: '/warm-paper/nope' })
+  assert.equal(res.status, 404)
+})
