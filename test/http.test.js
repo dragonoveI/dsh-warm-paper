@@ -16,7 +16,20 @@ function fakeAgent() {
   return {
     id: 's1',
     options: { title: 'demo' },
-    session: { title: 'demo', snapshotEvents: () => [] },
+    session: {
+      title: 'demo',
+      snapshotEvents: () => [
+        {
+          type: 'user/message',
+          seq: 7,
+          data: {
+            role: 'user',
+            source: { kind: 'skill-catalog', form: 'catalog' },
+            content: [{ type: 'text', text: '<system-reminder>skills</system-reminder>' }],
+          },
+        },
+      ],
+    },
     ctx: {
       systemPrompt: { section: () => () => {} },
       tools: { restrict: () => () => {} },
@@ -79,6 +92,9 @@ test('GET /snapshot returns the annotated assembly', async () => {
   assert.equal(body.tools[0].family, '文件')
   assert.ok(Array.isArray(body.familyOrder))
   assert.equal(body.totals.tools > 0, true)
+  assert.equal(body.injections.length, 1)
+  assert.equal(body.injections[0].kind, 'skill-catalog')
+  assert.equal(body.totals.injections > 0, true)
 })
 
 test('the guard header is enforced on every route', async () => {

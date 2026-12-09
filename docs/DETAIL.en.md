@@ -14,14 +14,17 @@ sections 1.8k · context 42 · tools 19.5k (80 items) · total 21.3k
 
 So roughly nine tenths of the input is tool definitions. Trim tools first, not prose.
 
-## Four tabs
+## Five tabs
 
 | Tab | Content |
 |---|---|
-| Tools | Grouped by 文件 / 终端 / 网络 / 任务 / 子代理 / 浏览器 / MCP / 编排; each row shows token size, a cost bar, recent call count `×N`, and `i` for description + parameter schema |
+| Tools | Grouped by 文件 / 终端 / 网络 / 任务 / 团队 / 子代理 / 浏览器 / 文档 / 编排 / MCP; each row shows token size, a cost bar, recent call count `×N`, and `i` for description + parameter schema |
 | Sections | Master/detail: list shows order, tokens, rewritten marks; right pane shows full text with edit / mute / revert |
 | Context | Per-turn context blocks, read-only, expandable |
+| Injects | Synthetic user messages — the skill catalog, runtime/time context — expanded on click; counted separately, not in the total above |
 | Full text | Interpolated prompt body, copyable, without tool schemas |
+
+**Where the skills are**: the `skill` tool sits in the Tools tab under 编排与插件, but the catalog itself (which skills exist, what each is) is a `user/message` with `source.kind = skill-catalog`, written before the first request — so it only shows up under Injects, never under Sections. A skill's instructions enter history as the tool result once the model calls `skill`.
 
 ## Three ways to trim
 

@@ -246,6 +246,11 @@ html body[data-ds-dark-theme] {
         tabSections: '提示词分段',
         tabContexts: '上下文',
         tabRendered: '完整文本',
+        tabInjections: '消息注入',
+        injectionsHint: '会话里合成的 user 消息：技能目录、运行时/时间上下文等。它们不在上面的装配里，但每轮都在吃 token。',
+        injectionsEmpty: '这个会话还没有消息级注入。',
+        notInTotals: '不计入上面的合计',
+        truncated: '已截断',
         search: '搜索名称…',
         all: '全选',
         none: '全部隐藏',
@@ -323,6 +328,11 @@ html body[data-ds-dark-theme] {
         tabSections: 'Sections',
         tabContexts: 'Context',
         tabRendered: 'Full text',
+        tabInjections: 'Injects',
+        injectionsHint: 'Synthetic user messages: the skill catalog, runtime/time context. They are not part of the assembly above, but they cost tokens every turn.',
+        injectionsEmpty: 'No message-level injection in this session yet.',
+        notInTotals: 'not in the total above',
+        truncated: 'truncated',
         search: 'Search…',
         all: 'Select all',
         none: 'Hide all',
@@ -1003,6 +1013,9 @@ html body[data-ds-dark-theme] {
             h('span', null, h('i', { className: 'pi-dot', style: { background: 'var(--pi-warn)' } }), t('tools'), ' ', h('b', null, fmt(tools))),
             hidden ? h('span', null, h('i', { className: 'pi-dot', style: { background: 'var(--pi-line-2)' } }), t('hiddenTools'), ' ', h('b', null, '−' + fmt(hidden))) : null,
           ),
+          (totals.injections || 0) > 0
+            ? h('div', { className: 'pi-note' }, t('tabInjections') + ' ' + fmt(totals.injections) + ' ' + t('tokens') + ' · ' + t('notInTotals'))
+            : null,
         ),
       )
     }
@@ -1291,6 +1304,50 @@ html body[data-ds-dark-theme] {
       )
     }
 
+    function InjectionsTab() {
+      const s = useStore()
+      const data = s.data
+      const rows = data.injections || []
+      return h('div', { className: 'pi-body' },
+        h('div', { className: 'pi-toolbar' },
+          h('span', { className: 'pi-note' }, t('injectionsHint')),
+          h('span', { className: 'pi-count' },
+            rows.length + ' · ' + fmt((data.totals || {}).injections || 0) + ' ' + t('tokens')),
+        ),
+        h('div', { className: 'pi-scroll', style: { padding: '8px 18px 18px' } },
+          rows.length === 0
+            ? h('div', { className: 'pi-empty' }, t('injectionsEmpty'))
+            : rows.map((row) => {
+              const key = 'i:' + (row.seq === null ? row.kind + ':' + row.chars : row.seq)
+              const open = !!s.expanded[key]
+              return h('div', { key, style: { borderBottom: '1px solid var(--pi-line)' } },
+                h('div', {
+                  style: { display: 'flex', alignItems: 'center', gap: 8, padding: '9px 2px', cursor: 'pointer' },
+                  onClick: () => {
+                    const expanded = Object.assign({}, s.expanded)
+                    expanded[key] = !open
+                    set({ expanded })
+                  },
+                },
+                  h('span', { style: { color: 'var(--pi-dim)', fontSize: 10, width: 10 } }, open ? '▾' : '▸'),
+                  h('span', { className: 'pi-badge brand' }, row.kind),
+                  row.form ? h('span', { className: 'pi-badge' }, row.form) : null,
+                  row.seq !== null ? h('span', { className: 'pi-use' }, '#' + row.seq) : null,
+                  h('span', { style: { flex: 1 } }),
+                  h(Tok, { value: row.tokens }),
+                ),
+                open
+                  ? h('div', { style: { padding: '0 2px 10px 20px' } },
+                    h('pre', { className: 'pi-pre' }, row.text || t('empty')),
+                    row.truncated ? h('div', { className: 'pi-note' }, t('truncated')) : null,
+                  )
+                  : null,
+              )
+            }),
+        ),
+      )
+    }
+
     function RenderedTab() {
       const s = useStore()
       const data = s.data
@@ -1396,6 +1453,7 @@ html body[data-ds-dark-theme] {
         { id: 'tools', label: t('tabTools'), n: (data.tools || []).length },
         { id: 'sections', label: t('tabSections'), n: (data.sections || []).length },
         { id: 'contexts', label: t('tabContexts'), n: (data.contexts || []).length },
+        { id: 'injections', label: t('tabInjections'), n: (data.injections || []).length },
         { id: 'rendered', label: t('tabRendered'), n: null },
       ] : []
 
@@ -1423,7 +1481,8 @@ html body[data-ds-dark-theme] {
               s.tab === 'tools' ? h(ToolsTab, null)
                 : s.tab === 'sections' ? h(SectionsTab, null)
                   : s.tab === 'contexts' ? h(ContextsTab, null)
-                    : h(RenderedTab, null),
+                    : s.tab === 'injections' ? h(InjectionsTab, null)
+                      : h(RenderedTab, null),
               h(Footer, null),
             )
             : h('div', { className: 'pi-empty' }, t('loading'))

@@ -1,6 +1,6 @@
 {
   "name": "dsh-warm-paper",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "type": "module",
   "description": "Warm-paper prompt drawer for DeepSeek Harness: inspect every system-prompt section, context block and tool schema per session, hide tools with one click, apply recently-used or saved presets, in a soft paper palette instead of white/black. · 暖纸色提示词体检抽屉。",
   "icon": "icon.svg",

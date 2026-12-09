@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.5.0
+
+### Added
+
+- **消息注入 tab.** The drawer only ever showed the prompt assembly (sections,
+  context blocks, tool schemas), so it silently omitted the synthetic user
+  messages DSH writes into the conversation — the skill catalog
+  (`source.kind = skill-catalog`), the runtime context and the time context. Those
+  are `user/message` events with a `source` marker; `/snapshot` now returns them
+  as `injections` (kind, form, seq, chars, tokens, text) with their own
+  `totals.injections`, kept out of the assembly total on purpose. This is why a
+  session can look like it has no skills at all when the catalog is right there in
+  the transcript.
+- `lib/prompt.js` exports `readInjections()`; long injections are truncated at
+  4000 chars for transport while `chars`/`tokens` still count the whole message.
+
 ## 0.4.0
 
 Review fixes. The HTTP surface and the browser storage moved to the plugin's own

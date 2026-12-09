@@ -3,11 +3,11 @@ import assert from 'node:assert/strict'
 
 import { applyEdits, disposeEverything, snapshot } from '../lib/prompt.js'
 
-function makeCtx() {
+function makeCtx(events = []) {
   const agent = {
     id: 's1',
     options: { title: 'demo' },
-    session: { title: 'demo', snapshotEvents: () => [] },
+    session: { title: 'demo', snapshotEvents: () => events },
     ctx: {
       systemPrompt: { section: () => () => {} },
       tools: { restrict: () => () => {} },
@@ -68,4 +68,39 @@ test('the snapshot carries the classification the client renders', async () => {
   const data = await snapshot(ctx, 's1')
   assert.ok(Array.isArray(data.familyOrder))
   assert.deepEqual(data.kits, { readonly: [], lean: [] })
+})
+
+const injection = (seq, text, source = { kind: 'skill-catalog', form: 'catalog' }) => ({
+  type: 'user/message',
+  seq,
+  data: { role: 'user', source, content: [{ type: 'text', text }] },
+})
+
+test('synthetic user messages become injections, real user input does not', async () => {
+  const events = [
+    injection(10, '<system-reminder>skills: a, b</system-reminder>'),
+    { type: 'user/message', seq: 11, data: { role: 'user', content: [{ type: 'text', text: 'real question' }] } },
+    { type: 'assistant/message', seq: 12, data: {} },
+  ]
+  const { ctx } = makeCtx(events)
+  const data = await snapshot(ctx, 's1')
+
+  assert.equal(data.injections.length, 1)
+  assert.equal(data.injections[0].kind, 'skill-catalog')
+  assert.equal(data.injections[0].seq, 10)
+  assert.equal(data.injections[0].chars, '<system-reminder>skills: a, b</system-reminder>'.length)
+  assert.ok(data.totals.injections > 0)
+  // Injections are conversation messages: they must not inflate the assembly total.
+  assert.equal(data.totals.all, data.totals.sections + data.totals.contexts + data.totals.tools)
+})
+
+test('a very long injection is truncated for transport but still counted whole', async () => {
+  const long = 'x'.repeat(6000)
+  const { ctx } = makeCtx([injection(3, long)])
+  const data = await snapshot(ctx, 's1')
+
+  assert.equal(data.injections[0].truncated, true)
+  assert.equal(data.injections[0].text.length, 4000)
+  assert.equal(data.injections[0].chars, 6000)
+  assert.equal(data.totals.injections, Math.ceil(6000 / 4))
 })

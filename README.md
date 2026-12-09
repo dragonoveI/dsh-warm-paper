@@ -14,8 +14,10 @@ per-click round trip.
 
 ## What you get
 
-- **Four tabs**: Tools (grouped, with cost bars and recent `×N` call counts),
-  Sections (master/detail editor), Context (read-only), Full text (copyable).
+- **Five tabs**: Tools (grouped, with cost bars and recent `×N` call counts),
+  Sections (master/detail editor), Context (read-only), Injects (synthetic user
+  messages — the skill catalog, runtime/time context — that never show up in the
+  assembly), Full text (copyable).
 - **Trim presets**: 「按最近调用」 (keep what the last 10 turns actually called plus
   the read-only kit), 「隐藏最贵 5 (−X)」 with the saving on the button, and named
   presets stored per browser.
