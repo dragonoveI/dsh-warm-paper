@@ -15,6 +15,8 @@
  * (or disposing the agent) restores the untouched prompt.
  */
 
+import { FAMILY_ORDER, familyOf, kits } from './lib/toolset.js'
+
 const ROUTE = '/warm-paper'
 const MAX_BODY = 8 * 1024 * 1024
 
@@ -259,6 +261,7 @@ async function snapshot(ctx, sessionId) {
       tokens: approxTokens(JSON.stringify({ name: tool.name, description: tool.description, parameters: tool.parameters })),
       description: tool.description,
       parameters: tool.parameters,
+      family: familyOf(tool.name),
       hidden: hiddenNames.has(tool.name),
       restrictable: !st.unrestrictable.has(tool.name),
     })
@@ -272,6 +275,7 @@ async function snapshot(ctx, sessionId) {
       tokens: meta ? approxTokens(JSON.stringify({ name, description: meta.description, parameters: meta.parameters })) : 0,
       description: meta ? meta.description : '',
       parameters: meta ? meta.parameters : {},
+      family: familyOf(name),
       hidden: true,
       restrictable: !st.unrestrictable.has(name),
       detached: true,
@@ -298,6 +302,10 @@ async function snapshot(ctx, sessionId) {
     sections,
     contexts,
     tools,
+    // Classification lives on the host (lib/toolset.js); the client renders it
+    // instead of re-deriving families from tool names.
+    familyOrder: FAMILY_ORDER,
+    kits: kits(tools.map((row) => row.name)),
     totals,
     rendered,
     hidden: [...hiddenNames],

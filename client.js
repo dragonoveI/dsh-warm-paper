@@ -621,10 +621,11 @@ html body[data-ds-dark-theme] {
       }
       const hidden = {}
       let kept = 0
+      const readonlyKit = (s.data.kits && s.data.kits.readonly) || []
       for (const row of s.data.tools) {
         if (!row.restrictable) continue
         const used = usage.tools && usage.tools[row.name]
-        if ((used && used.calls > 0) || READONLY.indexOf(row.name) >= 0) {
+        if ((used && used.calls > 0) || readonlyKit.indexOf(row.name) >= 0) {
           kept++
           continue
         }
@@ -937,35 +938,15 @@ html body[data-ds-dark-theme] {
 
     // -------------------------------------------------------------- utilities
 
-    const READONLY = [
-      'read', 'glob', 'grep', 'web_search', 'web_fetch', 'list_files', 'list_directory',
-      'ego_snapshot', 'ego_status', 'ego_page_info', 'ego_tabs', 'ego_read_element',
-    ]
-    const LEAN = ['read', 'write', 'edit', 'glob', 'grep', 'pwsh', 'bash']
-
-    function familyOf(name) {
-      if (/^ego[_-]/.test(name)) return '浏览器 · ego'
-      if (/^mcp__|^mcp:/.test(name)) return 'MCP'
-      if (/^subagent|^spawn|^fork/.test(name)) return '子代理'
-      if (/^(pwsh|bash|shell|terminal)/.test(name)) return '终端'
-      if (/^(read|write|edit|glob|grep|multiedit|str_replace|view|create)/.test(name)) return '文件'
-      if (/^(web_|fetch|search)/.test(name)) return '网络'
-      if (/^(job|schedule|todo|goal|task|reminder)/.test(name)) return '任务'
-      if (/^(workflow|worktree|ralph|plugin_|skill|tool_)/.test(name)) return '编排与插件'
-      return '其他'
-    }
-
-    const FAMILY_ORDER = ['文件', '终端', '网络', '任务', '子代理', '浏览器 · ego', 'MCP', '编排与插件', '其他']
-
-    function groupTools(tools, sort) {
+    function groupTools(tools, sort, order) {
       const map = new Map()
       for (const row of tools) {
-        const key = familyOf(row.name)
+        const key = row.family || '其他'
         if (!map.has(key)) map.set(key, [])
         map.get(key).push(row)
       }
       const out = []
-      for (const key of FAMILY_ORDER) {
+      for (const key of order || []) {
         const list = map.get(key)
         if (!list) continue
         list.sort(sort === 'name' ? (a, b) => a.name.localeCompare(b.name) : (a, b) => b.tokens - a.tokens || a.name.localeCompare(b.name))
@@ -1065,7 +1046,7 @@ html body[data-ds-dark-theme] {
       }, [s.sessionId])
       const q = s.q.trim().toLowerCase()
       const rows = (data.tools || []).filter((row) => (!q || row.name.toLowerCase().includes(q)) && (!s.onlyHidden || s.hidden[row.name]))
-      const groups = groupTools(rows, s.sort)
+      const groups = groupTools(rows, s.sort, data.familyOrder)
       const visible = (data.tools || []).filter((row) => !s.hidden[row.name])
       const hiddenRows = (data.tools || []).filter((row) => s.hidden[row.name])
       const hiddenTokens = hiddenRows.reduce((sum, row) => sum + row.tokens, 0)
@@ -1097,8 +1078,8 @@ html body[data-ds-dark-theme] {
           }),
           h('button', { className: 'pi-chip', onClick: () => pick(names) }, t('all')),
           h('button', { className: 'pi-chip', onClick: () => pick([]) }, t('none')),
-          h('button', { className: 'pi-chip', onClick: () => pick(READONLY) }, t('readonly')),
-          h('button', { className: 'pi-chip', onClick: () => pick(LEAN) }, t('lean')),
+          h('button', { className: 'pi-chip', onClick: () => pick((data.kits && data.kits.readonly) || []) }, t('readonly')),
+          h('button', { className: 'pi-chip', onClick: () => pick((data.kits && data.kits.lean) || []) }, t('lean')),
           h('button', {
             className: 'pi-chip' + (s.onlyHidden ? ' on' : ''),
             onClick: () => set({ onlyHidden: !s.onlyHidden }),
