@@ -42,6 +42,19 @@ plugin_manager install_bundle  target=<path-to-this-directory>
 
 Refresh the page; the 「提示词」 chip sits to the right of the composer.
 
+## Structure
+
+```
+index.js            route table only: fence -> snapshot / apply / reset / usage / ping
+lib/fence.js        the confused-deputy fence for the whole prefix
+lib/prompt.js       assembly snapshot, section shadows, tool hiding, store pruning
+lib/usage.js        foldCalls() window arithmetic + the /usage handler
+lib/toolset.js      tool -> family / read-only kit / lean kit (pure, unit-tested)
+client.js           the drawer: one artifact because the browser loader hands
+                    each plugin a single factory; presentation only
+docs/ locale/       detail pages and the market card text
+```
+
 ## Design notes
 
 - Host half registers one guarded HTTP prefix (`/warm-paper`): `GET /snapshot`,

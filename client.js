@@ -1,12 +1,14 @@
 /**
  * Warm-paper prompt drawer — Client half (UI rewrite).
  *
- * Reworked after the solo harness UI: grouped tool list with family chips,
- * quick presets, search, staged changes and an explicit apply step, a
- * master/detail system-prompt editor, and a composition bar on top.
+ * The browser module loader hands a plugin one factory, so this stays a single
+ * artifact by contract, not by accident. Everything that can be reasoned about
+ * without a DOM lives on the host instead: tool classification and the read-only
+ * / lean kits come from `lib/toolset.js` via `/snapshot`, and the per-session
+ * state is the host's, not this file's. What is left here is presentation:
+ * theme CSS, the dictionary, the staged-edit store and the components.
  *
- * Data still comes from the plugin's own same-origin HTTP surface; the host
- * half is untouched.
+ * Data comes from the plugin's own same-origin HTTP surface (`/warm-paper`).
  */
 
 window.__ModuleLoader__.load({
