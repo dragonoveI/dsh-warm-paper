@@ -39,6 +39,10 @@ Every change is **staged**: the footer reads `待应用：隐藏 3 (−1.2k)` an
 - Tokens are `chars ÷ 4` estimates, same order of magnitude as the official meter, not exact.
 - The paper palette applies to the **whole interface** by default (sessions, settings, plugins, sidebar all read the same tokens): the drawer header has one 界面·暖 / 界面·原 switch that restores the stock DSH palette immediately (choice stored per browser). It maps the `body`-level alias tokens (surfaces, text, borders, brand, code chrome, scrollbars, tooltips) with a warm-brown dark variant; success/warn/error and chart colours keep DSH's tuned values so nothing becomes unreadable.
 - The drawer has no separate colour switch any more; it follows the interface palette.
+- **Keyboard**: `Esc` leaves the editor first and only closes the drawer on a second press (a stray key never drops a draft); focus moves into the drawer on open and back to the composer on close, and `Tab` cycles inside it.
+- **Namespace**: the HTTP surface is `/warm-paper` (header `x-warm-paper`), the stylesheet id is `wp-style`, and browser storage is `wp.*` (`pi.*` from earlier versions is migrated on first read). Nothing is shared with the upstream `dsh-prompt-inspector` any more, so installing both no longer means stolen routes or overwritten settings.
+- **Multiple tabs**: apply posts `hide` / `restore` deltas, so two windows staging their own tools merge instead of silently restoring each other's hidden tools.
+- Grouping, the read-only kit and the lean kit are computed on the host and shipped with the snapshot; the drawer no longer guesses families from tool names (`create_goal` is filed under 任务, not 文件).
 
 ## Install
 
