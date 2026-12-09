@@ -79,8 +79,14 @@ const injection = (seq, text, source = { kind: 'skill-catalog', form: 'catalog' 
 test('synthetic user messages become injections, real user input does not', async () => {
   const events = [
     injection(10, '<system-reminder>skills: a, b</system-reminder>'),
-    { type: 'user/message', seq: 11, data: { role: 'user', content: [{ type: 'text', text: 'real question' }] } },
-    { type: 'assistant/message', seq: 12, data: {} },
+    // Real human input also carries a source, tagged kind: 'user'.
+    {
+      type: 'user/message',
+      seq: 11,
+      data: { role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text: 'real question' }] },
+    },
+    { type: 'user/message', seq: 12, data: { role: 'user', content: [{ type: 'text', text: 'no source' }] } },
+    { type: 'assistant/message', seq: 13, data: {} },
   ]
   const { ctx } = makeCtx(events)
   const data = await snapshot(ctx, 's1')
