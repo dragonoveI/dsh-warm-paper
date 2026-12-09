@@ -1,18 +1,18 @@
 # Warm-paper prompt drawer
 
-**In one line**: tool schemas are usually ~90% of what gets sent each turn. This drawer shows you that breakdown, lets you hide what you do not use, and does it in a soft paper palette instead of staring at 80 JSON rows on white or black.
+**In one line**: tool schemas are usually ~90% of what gets sent each turn. This drawer shows you that breakdown, lets you hide what you do not use, and does it in a soft paper palette instead of staring at dozens of JSON rows on white or black.
 
 ## What it solves
 
 Before your first word in a turn, Harness already injected the system-prompt sections, the context blocks (working directory, sandbox policy, approval policy), and the full JSON schema of every tool. It all costs input tokens and is normally invisible.
 
-Open the drawer and you see something like:
+Open the drawer and you see something like this (an example — the counts depend on the plugins you have installed):
 
 ```
 sections 1.8k · context 42 · tools 19.5k (80 items) · total 21.3k
 ```
 
-So ~92% of the input is tool definitions. Trim tools first, not prose.
+So roughly nine tenths of the input is tool definitions. Trim tools first, not prose.
 
 ## Four tabs
 
@@ -38,7 +38,6 @@ Every change is **staged**: the footer reads `待应用：隐藏 3 (−1.2k)` an
 - Hiding uses `agent.ctx.tools.restrict({ deny })`; rewriting registers a same-name section shadow. Both are disposed with the agent.
 - Tokens are `chars ÷ 4` estimates, same order of magnitude as the official meter, not exact.
 - The paper palette applies to the **whole interface** by default (sessions, settings, plugins, sidebar all read the same tokens): the drawer header has one 界面·暖 / 界面·原 switch that restores the stock DSH palette immediately (choice stored per browser). It maps the `body`-level alias tokens (surfaces, text, borders, brand, code chrome, scrollbars, tooltips) with a warm-brown dark variant; success/warn/error and chart colours keep DSH's tuned values so nothing becomes unreadable.
-- Declarations carry `!important` and the stylesheet re-appends itself when `<head>` changes, so a later DSH theme re-injection cannot shadow the palette.
 - The drawer has no separate colour switch any more; it follows the interface palette.
 
 ## Install
