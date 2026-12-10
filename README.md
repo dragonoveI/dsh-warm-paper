@@ -33,13 +33,16 @@ per-click round trip.
 ## Install
 
 ```
-dsh plugin --profile web add dsh-warm-paper
+dsh plugin --profile web add github:dragonoveI/dsh-warm-paper
 ```
 
-or from a checkout:
+pnpm fetches the tarball from GitHub, so no npm account and no SSH key are needed.
+
+Or from a local checkout, which is what you want while developing:
 
 ```
-plugin_manager install_bundle  target=<path-to-this-directory>
+git clone https://github.com/dragonoveI/dsh-warm-paper
+dsh plugin --profile web add <path-to-the-clone>
 ```
 
 Refresh the page; the 「提示词」 chip sits to the right of the composer.

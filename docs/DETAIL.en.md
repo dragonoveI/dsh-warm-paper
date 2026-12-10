@@ -49,16 +49,17 @@ Every change is **staged**: the footer reads `待应用：隐藏 3 (−1.2k)` an
 
 ## Install
 
-Marketplace: search `dsh-warm-paper`, or
+```
+dsh plugin --profile web add github:dragonoveI/dsh-warm-paper
+```
 
-```
-dsh plugin --profile web add dsh-warm-paper
-```
+pnpm fetches the tarball straight from GitHub, so no npm account or SSH key is involved.
 
 Local path during development:
 
 ```
-plugin_manager install_bundle  target=D:\agent\workspace\dsh-warm-paper
+git clone https://github.com/dragonoveI/dsh-warm-paper
+dsh plugin --profile web add <absolute path of the clone>
 ```
 
 Refresh the page, then use the 「提示词」 chip on the right of the composer.

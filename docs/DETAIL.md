@@ -51,16 +51,17 @@
 
 ## 安装
 
-插件市场搜索 `dsh-warm-paper`，或：
+```
+dsh plugin --profile web add github:dragonoveI/dsh-warm-paper
+```
 
-```
-dsh plugin --profile web add dsh-warm-paper
-```
+pnpm 直接从 GitHub 取 tarball，不需要 npm 账号或 SSH key。
 
 本地路径安装（开发时）：
 
 ```
-plugin_manager install_bundle  target=D:\agent\workspace\dsh-warm-paper
+git clone https://github.com/dragonoveI/dsh-warm-paper
+dsh plugin --profile web add <本仓库目录的绝对路径>
 ```
 
 装完刷新页面，输入框右侧出现「提示词」按钮。
