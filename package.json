@@ -42,6 +42,15 @@
     "inspector"
   ],
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/dragonoveI/dsh-warm-paper.git"
+  },
+  "homepage": "https://github.com/dragonoveI/dsh-warm-paper#readme",
+  "bugs": {
+    "url": "https://github.com/dragonoveI/dsh-warm-paper/issues"
+  },
+  "author": "dragonoveI (https://github.com/dragonoveI)",
   "engines": {
     "node": ">=18"
   },
