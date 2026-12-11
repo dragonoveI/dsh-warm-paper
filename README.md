@@ -23,12 +23,17 @@ per-click round trip.
   presets stored per browser.
 - **Staged apply**: the footer sums `待应用：隐藏 3 (−1.2k)`; nothing is sent until you
   press 应用改动. 全部还原 clears the session.
-- **Warm paper palette for the whole interface** by default. It maps the
-  `--dsw-alias-*` tokens **and** the `--dsw-specific-*` surfaces that bypass them
-  (sidebar frame, composer, menus, bubbles) in a light paper and a warm-brown dark
-  variant. The header's 界面·暖 / 界面·原 toggle restores the stock palette.
-- The override wins by **selector specificity** (`html body`), not `!important`, and
-  it is injected once at load — no DOM observers, no repeated style recalculation.
+- **Warm paper is a registered theme, not an override.** The plugin registers two
+  themes through the host's theme service — `warm-paper` (light paper) and
+  `warm-paper-brown` (dark) — each a table of the `--dsw-alias-*` tokens plus the
+  `--dsw-specific-*` surfaces that bypass them (sidebar frame, composer, menus,
+  bubbles). The host writes the active theme's tokens onto `<body>` as inline
+  variables, so nothing changes until you pick one in
+  **设置 → 通用设置 → 暖纸主题** (right under the built-in Appearance row);
+  picking 浅色 / 深色 / 跟随系统 leaves DSH completely stock.
+- Because the host persists only its own preferences, the chosen theme id is kept
+  in `wp.theme` and restored on boot; disabling the plugin unregisters both themes
+  and the interface falls back to the default palette.
 
 ## Install
 

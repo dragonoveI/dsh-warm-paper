@@ -18,173 +18,149 @@ window.__ModuleLoader__.load({
     const h = React.createElement
     const { useState, useEffect, useMemo, useRef, useSyncExternalStore } = React
 
-    // Whole-interface warm palette. DSH defines every colour as a `--dsw-alias-*`
-    // token on <body> (dark mode adds `body[data-ds-dark-theme]`), so a later
-    // stylesheet with the same selectors wins. Only surfaces, text, borders,
-    // brand and code/markdown chrome are mapped; semantic state colours
-    // (success/warn/error) and chart colours keep DSH's own tuned values.
-    const UI_THEME_CSS = String.raw`
-/*WARM-UI*/
-html body {
-  --dsw-alias-bg-base: #f8f4ea;
-  --dsw-alias-bg-layer-1: #fffdf8;
-  --dsw-alias-bg-layer-2: #f1ebde;
-  --dsw-alias-bg-layer-3: #eae2d2;
-  --dsw-alias-bg-document-preview: #fffdf8;
-  --dsw-alias-bg-skeleton: #eae2d2;
-  --dsw-alias-label-primary: #232019;
-  --dsw-alias-label-secondary: #6b6455;
-  --dsw-alias-label-tertiary: #9a9181;
-  --dsw-alias-label-caption: #9a9181;
-  --dsw-alias-label-dimmed: #8a8272;
-  --dsw-alias-border-l1: #e4ddcd;
-  --dsw-alias-border-l2: #d7cebd;
-  --dsw-alias-border-l3: #c9bfa9;
-  --dsw-alias-border-l4: #bcb09a;
-  --dsw-alias-brand-primary: #2f5d4a;
-  --dsw-alias-brand-text: #2f5d4a;
-  --dsw-alias-link: #3f7358;
-  --dsw-alias-interactive-bg-hover: rgba(47, 93, 74, 0.07);
-  --dsw-alias-interactive-bg-active: rgba(47, 93, 74, 0.12);
-  --dsw-alias-interactive-bg-hover-accent: rgba(47, 93, 74, 0.12);
-  --dsw-alias-card-fill: #fffdf8;
-  --dsw-alias-card-fill-hover: #f6f0e2;
-  --dsw-alias-card-tile-fill: #fffdf8;
-  --dsw-alias-turn-trigger-bg: #f3ecdd;
-  --dsw-alias-turn-trigger-bg-hover: #ece3d1;
-  --dsw-alias-menu-group-header-fill: #efe8d9;
-  --dsw-alias-scrollbar-bg-l1: #dcd2bd;
-  --dsw-alias-scrollbar-bg-l2: #e7dfcd;
-  --dsw-alias-scrollbar-hover-l1: #c6bba6;
-  --dsw-alias-scrollbar-hover-l2: #d6cbb6;
-  --dsw-alias-markdown-code-block: #f2ecdc;
-  --dsw-alias-markdown-code-block-banner: #ebe3d1;
-  --dsw-alias-markdown-inline-code: #efe7d6;
-  --dsw-alias-tooltip-bg: #2b261e;
-  --dsw-alias-tooltip-label: #f6efe0;
-  --dsw-alias-tooltip-key-bg: #3a332a;
-  --dsw-alias-button-primary-fill: #2f5d4a;
-  --dsw-alias-button-primary-hover: #36694f;
-  --dsw-alias-button-primary-dimmed: #cfdccf;
-  --dsw-alias-button-tool-bar-fill: #f3ecdd;
-  --dsw-alias-button-tool-bar-hover: #ece3d1;
-  /* surfaces that bypass alias tokens (sidebar frame, composer, menus, bubbles) */
-  --dsw-specific-sidebar-fill: #f1ebde;
-  --dsw-specific-sidebar-tint: #f1ebde;
-  --dsw-specific-sidebar-wash-top: rgba(47, 93, 74, 0.06);
-  --dsw-specific-sidebar-wash-top-clear: rgba(47, 93, 74, 0);
-  --dsw-specific-sidebar-wash-bottom: rgba(148, 99, 26, 0.05);
-  --dsw-specific-sidebar-wash-bottom-clear: rgba(148, 99, 26, 0);
-  --dsw-specific-sidebar-nav-item-active: #e8efe7;
-  --dsw-specific-sidebar-nav-item-active-accent: #2f5d4a;
-  --dsw-specific-sidebar-glass-fill: rgba(255, 253, 248, 0.55);
-  --dsw-specific-sidebar-glass-hover: rgba(255, 253, 248, 0.35);
-  --dsw-specific-sidebar-glass-collapsed-fill: transparent;
-  --dsw-specific-sidebar-glass-collapsed-hover: rgba(47, 93, 74, 0.07);
-  --dsw-specific-sidebar-right-flash: #2f5d4a;
-  --dsw-specific-menu: #fffdf8;
-  --dsw-specific-input-major: #f3ecdd;
-  --dsw-specific-login-input: #fffdf8;
-  --dsw-specific-bubble: #f1ebde;
-  --dsw-specific-bubble-highlight: #e8efe7;
-  --dsw-specific-tip: #f3ecdd;
-  --dsw-specific-selector: #efe8d9;
-  --dsw-specific-file-upload-track: rgba(35, 29, 18, 0.08);
-  --dsw-specific-guide-hero: #f1ebde;
-}
-html body[data-ds-dark-theme] {
-  --dsw-alias-bg-base: #1f1b16;
-  --dsw-alias-bg-layer-1: #26221b;
-  --dsw-alias-bg-layer-2: #2e2820;
-  --dsw-alias-bg-layer-3: #352e24;
-  --dsw-alias-bg-document-preview: #26221b;
-  --dsw-alias-bg-skeleton: #2e2820;
-  --dsw-alias-label-primary: #ece4d4;
-  --dsw-alias-label-secondary: #b3a893;
-  --dsw-alias-label-tertiary: #8a8070;
-  --dsw-alias-label-caption: #8a8070;
-  --dsw-alias-label-dimmed: #9b9080;
-  --dsw-alias-border-l1: #3a332a;
-  --dsw-alias-border-l2: #4a4136;
-  --dsw-alias-border-l3: #574c3e;
-  --dsw-alias-border-l4: #645848;
-  --dsw-alias-brand-primary: #7fae98;
-  --dsw-alias-brand-text: #8fbea7;
-  --dsw-alias-link: #8dbf9f;
-  --dsw-alias-interactive-bg-hover: rgba(127, 174, 152, 0.10);
-  --dsw-alias-interactive-bg-active: rgba(127, 174, 152, 0.16);
-  --dsw-alias-interactive-bg-hover-accent: rgba(127, 174, 152, 0.14);
-  --dsw-alias-card-fill: #26221b;
-  --dsw-alias-card-fill-hover: #2f2a21;
-  --dsw-alias-card-tile-fill: #26221b;
-  --dsw-alias-turn-trigger-bg: #2a251d;
-  --dsw-alias-turn-trigger-bg-hover: #332c23;
-  --dsw-alias-menu-group-header-fill: #2e2820;
-  --dsw-alias-scrollbar-bg-l1: #3a332a;
-  --dsw-alias-scrollbar-bg-l2: #453c31;
-  --dsw-alias-scrollbar-hover-l1: #574c3e;
-  --dsw-alias-scrollbar-hover-l2: #645848;
-  --dsw-alias-markdown-code-block: #241f19;
-  --dsw-alias-markdown-code-block-banner: #2b2620;
-  --dsw-alias-markdown-inline-code: #2b251d;
-  --dsw-alias-tooltip-bg: #efe7d6;
-  --dsw-alias-tooltip-label: #241f19;
-  --dsw-alias-tooltip-key-bg: #e2d9c6;
-  --dsw-alias-button-primary-fill: #3f7358;
-  --dsw-alias-button-primary-hover: #4a8263;
-  --dsw-alias-button-primary-dimmed: #2c3f35;
-  --dsw-alias-button-tool-bar-fill: #2a251d;
-  --dsw-alias-button-tool-bar-hover: #332c23;
-  --dsw-specific-sidebar-fill: #241f19;
-  --dsw-specific-sidebar-tint: #241f19;
-  --dsw-specific-sidebar-wash-top: rgba(127, 174, 152, 0.06);
-  --dsw-specific-sidebar-wash-top-clear: rgba(127, 174, 152, 0);
-  --dsw-specific-sidebar-wash-bottom: rgba(148, 99, 26, 0.06);
-  --dsw-specific-sidebar-wash-bottom-clear: rgba(148, 99, 26, 0);
-  --dsw-specific-sidebar-nav-item-active: #2f2a21;
-  --dsw-specific-sidebar-nav-item-active-accent: #8fbea7;
-  --dsw-specific-sidebar-glass-fill: rgba(38, 34, 27, 0.55);
-  --dsw-specific-sidebar-glass-hover: rgba(38, 34, 27, 0.35);
-  --dsw-specific-sidebar-glass-collapsed-fill: transparent;
-  --dsw-specific-sidebar-glass-collapsed-hover: rgba(127, 174, 152, 0.10);
-  --dsw-specific-sidebar-right-flash: #8fbea7;
-  --dsw-specific-menu: #26221b;
-  --dsw-specific-input-major: #2b251d;
-  --dsw-specific-login-input: #26221b;
-  --dsw-specific-bubble: #2b251d;
-  --dsw-specific-bubble-highlight: #352e24;
-  --dsw-specific-tip: #332c23;
-  --dsw-specific-selector: #2b251d;
-  --dsw-specific-file-upload-track: rgba(255, 255, 255, 0.08);
-  --dsw-specific-guide-hero: #26221b;
-}
-/*WARM-UI-END*/
-`
+    // Warm palette as a *registered theme*, not a stylesheet override.
+    //
+    // DSH's layout plugin applies `theme.getTheme().active.tokens` onto <body> as
+    // inline CSS variables and re-applies them on `theme/change`, so a theme is
+    // just an id, a colour scheme and a token table. Two ids because one theme
+    // carries one scheme; the host only persists the built-in preferences
+    // (light / dark / system), so we remember our own choice and restore it on boot.
+    const WARM_THEME_LIGHT = 'warm-paper'
+    const WARM_THEME_DARK = 'warm-paper-brown'
+    const WARM_THEME_IDS = [WARM_THEME_LIGHT, WARM_THEME_DARK]
 
-    function uiThemeOn() {
-      return readPref('uiTheme') !== 'off'
+    const WARM_TOKENS_LIGHT = {
+      '--dsw-alias-bg-base': '#f8f4ea',
+      '--dsw-alias-bg-layer-1': '#fffdf8',
+      '--dsw-alias-bg-layer-2': '#f1ebde',
+      '--dsw-alias-bg-layer-3': '#eae2d2',
+      '--dsw-alias-bg-document-preview': '#fffdf8',
+      '--dsw-alias-bg-skeleton': '#eae2d2',
+      '--dsw-alias-label-primary': '#232019',
+      '--dsw-alias-label-secondary': '#6b6455',
+      '--dsw-alias-label-tertiary': '#9a9181',
+      '--dsw-alias-label-caption': '#9a9181',
+      '--dsw-alias-label-dimmed': '#8a8272',
+      '--dsw-alias-border-l1': '#e4ddcd',
+      '--dsw-alias-border-l2': '#d7cebd',
+      '--dsw-alias-border-l3': '#c9bfa9',
+      '--dsw-alias-border-l4': '#bcb09a',
+      '--dsw-alias-brand-primary': '#2f5d4a',
+      '--dsw-alias-brand-text': '#2f5d4a',
+      '--dsw-alias-link': '#3f7358',
+      '--dsw-alias-interactive-bg-hover': 'rgba(47, 93, 74, 0.07)',
+      '--dsw-alias-interactive-bg-active': 'rgba(47, 93, 74, 0.12)',
+      '--dsw-alias-interactive-bg-hover-accent': 'rgba(47, 93, 74, 0.12)',
+      '--dsw-alias-card-fill': '#fffdf8',
+      '--dsw-alias-card-fill-hover': '#f6f0e2',
+      '--dsw-alias-card-tile-fill': '#fffdf8',
+      '--dsw-alias-turn-trigger-bg': '#f3ecdd',
+      '--dsw-alias-turn-trigger-bg-hover': '#ece3d1',
+      '--dsw-alias-menu-group-header-fill': '#efe8d9',
+      '--dsw-alias-scrollbar-bg-l1': '#dcd2bd',
+      '--dsw-alias-scrollbar-bg-l2': '#e7dfcd',
+      '--dsw-alias-scrollbar-hover-l1': '#c6bba6',
+      '--dsw-alias-scrollbar-hover-l2': '#d6cbb6',
+      '--dsw-alias-markdown-code-block': '#f2ecdc',
+      '--dsw-alias-markdown-code-block-banner': '#ebe3d1',
+      '--dsw-alias-markdown-inline-code': '#efe7d6',
+      '--dsw-alias-tooltip-bg': '#2b261e',
+      '--dsw-alias-tooltip-label': '#f6efe0',
+      '--dsw-alias-tooltip-key-bg': '#3a332a',
+      '--dsw-alias-button-primary-fill': '#2f5d4a',
+      '--dsw-alias-button-primary-hover': '#36694f',
+      '--dsw-alias-button-primary-dimmed': '#cfdccf',
+      '--dsw-alias-button-tool-bar-fill': '#f3ecdd',
+      '--dsw-alias-button-tool-bar-hover': '#ece3d1',
+      '--dsw-specific-sidebar-fill': '#f1ebde',
+      '--dsw-specific-sidebar-tint': '#f1ebde',
+      '--dsw-specific-sidebar-wash-top': 'rgba(47, 93, 74, 0.06)',
+      '--dsw-specific-sidebar-wash-top-clear': 'rgba(47, 93, 74, 0)',
+      '--dsw-specific-sidebar-wash-bottom': 'rgba(148, 99, 26, 0.05)',
+      '--dsw-specific-sidebar-wash-bottom-clear': 'rgba(148, 99, 26, 0)',
+      '--dsw-specific-sidebar-nav-item-active': '#e8efe7',
+      '--dsw-specific-sidebar-nav-item-active-accent': '#2f5d4a',
+      '--dsw-specific-sidebar-glass-fill': 'rgba(255, 253, 248, 0.55)',
+      '--dsw-specific-sidebar-glass-hover': 'rgba(255, 253, 248, 0.35)',
+      '--dsw-specific-sidebar-glass-collapsed-fill': 'transparent',
+      '--dsw-specific-sidebar-glass-collapsed-hover': 'rgba(47, 93, 74, 0.07)',
+      '--dsw-specific-sidebar-right-flash': '#2f5d4a',
+      '--dsw-specific-menu': '#fffdf8',
+      '--dsw-specific-input-major': '#f3ecdd',
+      '--dsw-specific-login-input': '#fffdf8',
+      '--dsw-specific-bubble': '#f1ebde',
+      '--dsw-specific-bubble-highlight': '#e8efe7',
+      '--dsw-specific-tip': '#f3ecdd',
+      '--dsw-specific-selector': '#efe8d9',
+      '--dsw-specific-file-upload-track': 'rgba(35, 29, 18, 0.08)',
+      '--dsw-specific-guide-hero': '#f1ebde',
     }
 
-    function applyUiTheme(on) {
-      if (typeof document === 'undefined') return
-      const id = 'dsh-warm-paper-ui'
-      const existing = document.getElementById(id)
-      if (!on) {
-        if (existing) existing.remove()
-        return
-      }
-      if (existing) return
-      const el = document.createElement('style')
-      el.id = id
-      el.textContent = UI_THEME_CSS
-      document.head.appendChild(el)
-    }
-
-    function toggleUiTheme() {
-      const next = !snap.uiTheme
-      writePref('uiTheme', next ? 'on' : 'off')
-      applyUiTheme(next)
-      set({ uiTheme: next })
+    const WARM_TOKENS_DARK = {
+      '--dsw-alias-bg-base': '#1f1b16',
+      '--dsw-alias-bg-layer-1': '#26221b',
+      '--dsw-alias-bg-layer-2': '#2e2820',
+      '--dsw-alias-bg-layer-3': '#352e24',
+      '--dsw-alias-bg-document-preview': '#26221b',
+      '--dsw-alias-bg-skeleton': '#2e2820',
+      '--dsw-alias-label-primary': '#ece4d4',
+      '--dsw-alias-label-secondary': '#b3a893',
+      '--dsw-alias-label-tertiary': '#8a8070',
+      '--dsw-alias-label-caption': '#8a8070',
+      '--dsw-alias-label-dimmed': '#9b9080',
+      '--dsw-alias-border-l1': '#3a332a',
+      '--dsw-alias-border-l2': '#4a4136',
+      '--dsw-alias-border-l3': '#574c3e',
+      '--dsw-alias-border-l4': '#645848',
+      '--dsw-alias-brand-primary': '#7fae98',
+      '--dsw-alias-brand-text': '#8fbea7',
+      '--dsw-alias-link': '#8dbf9f',
+      '--dsw-alias-interactive-bg-hover': 'rgba(127, 174, 152, 0.10)',
+      '--dsw-alias-interactive-bg-active': 'rgba(127, 174, 152, 0.16)',
+      '--dsw-alias-interactive-bg-hover-accent': 'rgba(127, 174, 152, 0.14)',
+      '--dsw-alias-card-fill': '#26221b',
+      '--dsw-alias-card-fill-hover': '#2f2a21',
+      '--dsw-alias-card-tile-fill': '#26221b',
+      '--dsw-alias-turn-trigger-bg': '#2a251d',
+      '--dsw-alias-turn-trigger-bg-hover': '#332c23',
+      '--dsw-alias-menu-group-header-fill': '#2e2820',
+      '--dsw-alias-scrollbar-bg-l1': '#3a332a',
+      '--dsw-alias-scrollbar-bg-l2': '#453c31',
+      '--dsw-alias-scrollbar-hover-l1': '#574c3e',
+      '--dsw-alias-scrollbar-hover-l2': '#645848',
+      '--dsw-alias-markdown-code-block': '#241f19',
+      '--dsw-alias-markdown-code-block-banner': '#2b2620',
+      '--dsw-alias-markdown-inline-code': '#2b251d',
+      '--dsw-alias-tooltip-bg': '#efe7d6',
+      '--dsw-alias-tooltip-label': '#241f19',
+      '--dsw-alias-tooltip-key-bg': '#e2d9c6',
+      '--dsw-alias-button-primary-fill': '#3f7358',
+      '--dsw-alias-button-primary-hover': '#4a8263',
+      '--dsw-alias-button-primary-dimmed': '#2c3f35',
+      '--dsw-alias-button-tool-bar-fill': '#2a251d',
+      '--dsw-alias-button-tool-bar-hover': '#332c23',
+      '--dsw-specific-sidebar-fill': '#241f19',
+      '--dsw-specific-sidebar-tint': '#241f19',
+      '--dsw-specific-sidebar-wash-top': 'rgba(127, 174, 152, 0.06)',
+      '--dsw-specific-sidebar-wash-top-clear': 'rgba(127, 174, 152, 0)',
+      '--dsw-specific-sidebar-wash-bottom': 'rgba(148, 99, 26, 0.06)',
+      '--dsw-specific-sidebar-wash-bottom-clear': 'rgba(148, 99, 26, 0)',
+      '--dsw-specific-sidebar-nav-item-active': '#2f2a21',
+      '--dsw-specific-sidebar-nav-item-active-accent': '#8fbea7',
+      '--dsw-specific-sidebar-glass-fill': 'rgba(38, 34, 27, 0.55)',
+      '--dsw-specific-sidebar-glass-hover': 'rgba(38, 34, 27, 0.35)',
+      '--dsw-specific-sidebar-glass-collapsed-fill': 'transparent',
+      '--dsw-specific-sidebar-glass-collapsed-hover': 'rgba(127, 174, 152, 0.10)',
+      '--dsw-specific-sidebar-right-flash': '#8fbea7',
+      '--dsw-specific-menu': '#26221b',
+      '--dsw-specific-input-major': '#2b251d',
+      '--dsw-specific-login-input': '#26221b',
+      '--dsw-specific-bubble': '#2b251d',
+      '--dsw-specific-bubble-highlight': '#352e24',
+      '--dsw-specific-tip': '#332c23',
+      '--dsw-specific-selector': '#2b251d',
+      '--dsw-specific-file-upload-track': 'rgba(255, 255, 255, 0.08)',
+      '--dsw-specific-guide-hero': '#26221b',
     }
 
     // ------------------------------------------------------------ prefs
@@ -195,7 +171,7 @@ html body[data-ds-dark-theme] {
     // installed. `legacy` lets an existing profile keep its settings once.
 
     const PREF_KEYS = {
-      uiTheme: ['wp.uiTheme', 'pi.uiTheme'],
+      theme: ['wp.theme', 'pi.theme'],
       presets: ['wp.presets', 'pi.presets'],
     }
 
@@ -271,9 +247,11 @@ html body[data-ds-dark-theme] {
         presetSave: '存为方案',
         presetDelete: '删方案',
         presetSaved: '已存方案「{name}」',
-        uiThemeOn: '界面·暖',
-        uiThemeOff: '界面·原',
-        uiThemeHint: '整个界面用暖纸色 / 恢复原配色',
+        themeRowTitle: '暖纸主题',
+        themeRowDesc: '注册成外观里的主题选项：选中才生效，不选与原生配色完全一致',
+        themeLight: '暖纸',
+        themeDark: '暖褐',
+        themeFollow: '跟随系统',
         usageFailed: '读取用量失败',
         apply: '应用改动',
         resetAll: '全部还原',
@@ -353,9 +331,11 @@ html body[data-ds-dark-theme] {
         presetSave: 'Save',
         presetDelete: 'Delete',
         presetSaved: 'Saved preset "{name}"',
-        uiThemeOn: 'UI·warm',
-        uiThemeOff: 'UI·stock',
-        uiThemeHint: 'Warm paper for the whole interface / restore the stock palette',
+        themeRowTitle: 'Warm paper theme',
+        themeRowDesc: 'Registered as a theme option — applied only when selected',
+        themeLight: 'Warm paper',
+        themeDark: 'Warm brown',
+        themeFollow: 'System',
         usageFailed: 'Usage read failed',
         apply: 'Apply',
         resetAll: 'Reset all',
@@ -429,7 +409,6 @@ html body[data-ds-dark-theme] {
       infoTool: null,
       onlyHidden: false,
       expanded: {},
-      uiTheme: uiThemeOn(),
       usage: null,
       usageLoading: false,
       sort: 'cost',
@@ -1502,11 +1481,6 @@ html body[data-ds-dark-theme] {
             s.sessionId ? h('span', { className: 'pi-tag', title: s.sessionId }, s.sessionId.replace(/^session-/, '').slice(0, 8)) : null,
             data ? h('span', { className: 'pi-tag' }, t('estimated')) : null,
 
-            h('button', {
-              className: 'pi-chip' + (s.uiTheme ? ' on' : ''),
-              title: t('uiThemeHint'),
-              onClick: toggleUiTheme,
-            }, s.uiTheme ? t('uiThemeOn') : t('uiThemeOff')),
             h('span', { className: 'pi-spacer' }),
             h('button', { className: 'pi-icon', title: t('refresh'), onClick: () => load(s.sessionId) }, '↻'),
             h('button', { className: 'pi-icon', title: t('close'), onClick: () => set({ open: false }) }, '✕'),
@@ -1540,21 +1514,115 @@ html body[data-ds-dark-theme] {
       )
     }
 
+    // ------------------------------------------------------------ theme row
+    //
+    // The built-in Appearance row hardcodes its three cubes, so a registered theme
+    // never gets a cube there. This row sits directly under it and offers the two
+    // warm variants plus "follow the system", which returns to the stock palettes.
+
+    let themeRuntime = null
+    let themeSnapshot = null
+    const themeWatchers = new Set()
+
+    function themeSubscribe(fn) {
+      themeWatchers.add(fn)
+      return () => themeWatchers.delete(fn)
+    }
+
+    function themeRead() {
+      if (themeSnapshot) return themeSnapshot
+      try {
+        return themeRuntime ? themeRuntime.getTheme() : null
+      } catch {
+        return null
+      }
+    }
+
+    function themePublish(next) {
+      themeSnapshot = next
+      for (const fn of themeWatchers) {
+        try { fn() } catch { /* 一个监听器坏了不影响别的 */ }
+      }
+    }
+
+    const ROW_STYLE = {
+      row: { display: 'flex', alignItems: 'center', gap: '8px', padding: '16px 0',
+             borderBottom: '0.5px solid var(--dsw-alias-border-l2)' },
+      text: { flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: '4px', paddingRight: '48px' },
+      title: { color: 'var(--dsw-alias-label-primary)', fontSize: '14px', lineHeight: '22px' },
+      desc: { color: 'var(--dsw-alias-label-tertiary)', fontSize: '12px', lineHeight: '18px' },
+      cubes: { display: 'flex', gap: '8px' },
+      cube: { border: '0.5px solid var(--dsw-alias-border-l4)', borderRadius: '20px', background: 'transparent',
+              color: 'var(--dsw-alias-label-primary)', padding: '8px 18px', cursor: 'pointer', font: 'inherit' },
+      cubeOn: { background: 'var(--dsw-alias-bg-module-platform)', borderColor: 'var(--dsw-alias-border-selected)' },
+    }
+
+    function ThemeRow() {
+      const snapshot = useSyncExternalStore(themeSubscribe, themeRead, themeRead)
+      const preference = snapshot ? snapshot.preference : ''
+      const pick = (id) => {
+        try {
+          if (themeRuntime) themeRuntime.setTheme(id)
+          writePref('theme', WARM_THEME_IDS.includes(id) ? id : '')
+        } catch { /* 主题服务不可用时保持原样 */ }
+      }
+      const cube = (id, label) => h('button', {
+        key: id,
+        type: 'button',
+        'aria-pressed': preference === id,
+        onClick: () => pick(id),
+        style: Object.assign({}, ROW_STYLE.cube, preference === id ? ROW_STYLE.cubeOn : null),
+      }, label)
+      return h('div', { style: ROW_STYLE.row },
+        h('div', { style: ROW_STYLE.text },
+          h('div', { style: ROW_STYLE.title }, t('themeRowTitle')),
+          h('div', { style: ROW_STYLE.desc }, t('themeRowDesc')),
+        ),
+        h('div', { style: ROW_STYLE.cubes },
+          cube(WARM_THEME_LIGHT, t('themeLight')),
+          cube(WARM_THEME_DARK, t('themeDark')),
+          cube('system', t('themeFollow')),
+        ),
+      )
+    }
+
     // -------------------------------------------------------------- lifecycle
 
     return {
-      inject: ['slots', 'locale'],
+      inject: ['slots', 'locale', 'theme'],
       apply(ctx) {
-        // The palette is a resource like any other: registered in an effect so
-        // disabling or reloading the plugin puts the stock colours back.
+        // Register the two warm themes. Disposing (disable / reload / uninstall)
+        // unregisters them, and the runtime falls back to the default preference if
+        // one of them was selected — no leftover palette.
         ctx.effect(() => {
-          applyUiTheme(snap.uiTheme)
-          return () => {
-            if (typeof document === 'undefined') return
-            const node = document.getElementById('dsh-warm-paper-ui')
-            if (node) node.remove()
+          const theme = ctx.theme
+          if (!theme) return
+          themeRuntime = theme
+          const disposers = [
+            theme.register({ id: WARM_THEME_LIGHT, colorScheme: 'light', tokens: WARM_TOKENS_LIGHT }),
+            theme.register({ id: WARM_THEME_DARK, colorScheme: 'dark', tokens: WARM_TOKENS_DARK }),
+          ]
+          const saved = readPref('theme')
+          if (WARM_THEME_IDS.includes(saved)) {
+            try { theme.setTheme(saved) } catch { /* 旧主题名不再存在时忽略 */ }
           }
-        }, 'warm-paper: palette')
+          themePublish(theme.getTheme())
+          const off = ctx.on('theme/change', (snapshot) => themePublish(snapshot))
+          return () => {
+            try { off && off() } catch { /* 已释放 */ }
+            for (const dispose of disposers) {
+              try { dispose() } catch { /* 已释放 */ }
+            }
+            themeRuntime = null
+            themePublish(null)
+          }
+        }, 'warm-paper: theme registration')
+
+        ctx.slots.inject('settings.general.item', () => ctx.slots.register({
+          name: 'settings.general.item',
+          id: 'warm-paper.theme',
+          order: 12,
+        }, ThemeRow))
         try {
           translate = ctx.locale.bind(NS)
         } catch {

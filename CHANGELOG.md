@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.6.0
+
+### Changed
+
+- **The warm palette is a theme now, not a stylesheet override.** 0.2–0.5 injected
+  a `html body { --dsw-alias-*: … }` sheet that won by specificity, so the interface
+  was warm whether or not you wanted it. It is now registered through the host's
+  theme service (`ctx.theme.register`): DSH writes `active.tokens` onto `<body>` as
+  inline variables, so the palette only exists while one of our theme ids is the
+  preference. Selecting 浅色 / 深色 / 跟随系统 leaves it completely stock.
+- Two ids, because one theme carries one colour scheme: `warm-paper` (light) and
+  `warm-paper-brown` (dark). 64 tokens each, same values as the old sheet.
+- The host only persists its own preferences (light/dark/system), so the plugin
+  remembers the chosen id in `wp.theme` and restores it after registering on boot.
+- The drawer's `界面·暖 / 界面·原` chip is gone; the choice lives in
+  **设置 → 通用设置 → 暖纸主题**, directly under the built-in Appearance row.
+- Unregistering (disable / reload / uninstall) disposes both themes; if one was
+  selected the runtime falls back to the default preference, so no palette is left
+  behind.
+
 ## 0.5.0
 
 ### Added
