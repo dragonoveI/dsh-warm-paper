@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.6.1
+
+### Fixed
+
+- **"合计" read as the whole context.** The summary counted only the fixed prefix
+  (system prompt + context blocks + visible tool schemas), so 11.9k sat next to a
+  652k meter reading and looked wrong. The label is now 前缀合计, and a second line
+  reports the whole request taken from the harness `tokenMeter`:
+  `整份请求 ≈ 652k / 1.0M（62%） · 前缀 11.9k + 历史 475k + 注入 14.7k`, plus one line
+  of scope text explaining that history (tool calls and results included) is not in
+  the panel's per-tab numbers.
+- `totals.request` / `totals.contextWindow` / `totals.history` are read defensively
+  through `ctx.get('tokenMeter')`: a DSH build without the meter (or a meter that
+  throws) yields `null`, and the panel says "host exposes no token meter" instead of
+  inventing a number.
+
 ## 0.6.0
 
 ### Changed

@@ -215,7 +215,12 @@ window.__ModuleLoader__.load({
         contexts: '注入上下文',
         tools: '工具',
         hiddenTools: '其中已隐藏',
-        total: '合计',
+        total: '前缀合计',
+        prefixTotal: '前缀合计',
+        requestTotal: '整份请求',
+        history: '历史',
+        scopeHint: '这一页只统计每轮固定的前缀（系统提示词 + 注入上下文 + 工具 schema）与消息注入；历史消息（含工具调用与结果）不在其中，看「完整文本」或右边整份请求的数。',
+        scopeUnknown: '整份请求：宿主没有提供 token 计量（这个 DSH 版本没有 tokenMeter）',
         tokens: 'tok',
         estimated: '按 字符数 ÷ 4 估算',
         tabTools: '工具',
@@ -223,6 +228,7 @@ window.__ModuleLoader__.load({
         tabContexts: '上下文',
         tabRendered: '完整文本',
         tabInjections: '消息注入',
+        injections: '消息注入',
         injectionsHint: '会话里合成的 user 消息：技能目录、运行时/时间上下文等。它们不在上面的装配里，但每轮都在吃 token。',
         injectionsEmpty: '这个会话还没有消息级注入。',
         notInTotals: '不计入上面的合计',
@@ -299,7 +305,12 @@ window.__ModuleLoader__.load({
         contexts: 'Context blocks',
         tools: 'Tools',
         hiddenTools: 'hidden',
-        total: 'Total',
+        total: 'Prefix total',
+        prefixTotal: 'Prefix total',
+        requestTotal: 'Whole request',
+        history: 'history',
+        scopeHint: 'This panel only counts the fixed per-request prefix (system prompt + contexts + tool schemas) and the injected messages. Conversation history — including tool calls and results — is not included; use Full text or read the whole-request number.',
+        scopeUnknown: 'Whole request: the host exposes no token meter (this DSH build has none)',
         tokens: 'tok',
         estimated: 'estimated as chars ÷ 4',
         tabTools: 'Tools',
@@ -309,6 +320,7 @@ window.__ModuleLoader__.load({
         tabInjections: 'Injects',
         injectionsHint: 'Synthetic user messages: the skill catalog, runtime/time context. They are not part of the assembly above, but they cost tokens every turn.',
         injectionsEmpty: 'No message-level injection in this session yet.',
+        injections: 'injects',
         notInTotals: 'not in the total above',
         truncated: 'truncated',
         search: 'Search…',
@@ -894,6 +906,8 @@ window.__ModuleLoader__.load({
 }
 .pi-note { font-size: 11.5px; color: var(--pi-dim); }
 .pi-note.warn { color: var(--pi-warn); }
+.pi-scope { margin-top: 6px; font-variant-numeric: tabular-nums; }
+.pi-scope-sub { opacity: .72; margin-top: 2px; line-height: 1.45; }
 .pi-empty { padding: 30px 20px; color: var(--pi-dim); font-size: 13px; line-height: 1.9; }
 .pi-empty b { display: block; color: var(--pi-text); font-weight: 600; margin-bottom: 4px; }
 .pi-info {
@@ -995,7 +1009,29 @@ window.__ModuleLoader__.load({
           (totals.injections || 0) > 0
             ? h('div', { className: 'pi-note' }, t('tabInjections') + ' ' + fmt(totals.injections) + ' ' + t('tokens') + ' · ' + t('notInTotals'))
             : null,
+          scopeNote(totals, all),
         ),
+      )
+    }
+
+    // 口径说明：前缀 ≠ 整份请求。没有 tokenMeter 的老版本只给一句解释，不编数字。
+    function scopeNote(totals, all) {
+      const req = totals.request
+      const win = totals.contextWindow || 0
+      if (req == null) {
+        return h('div', { className: 'pi-note pi-scope' },
+          h('div', null, t('scopeUnknown')),
+          h('div', { className: 'pi-scope-sub' }, t('scopeHint')),
+        )
+      }
+      const pct = win > 0 ? '（' + Math.round((req / win) * 100) + '% of ' + fmt(win) + '）' : ''
+      return h('div', { className: 'pi-note pi-scope' },
+        h('div', null,
+          t('requestTotal') + ' ≈ ' + fmt(req) + pct +
+          ' · ' + t('prefixTotal') + ' ' + fmt(all) +
+          ' + ' + t('history') + ' ' + fmt(totals.history || 0) +
+          ' + ' + t('injections') + ' ' + fmt(totals.injections || 0)),
+        h('div', { className: 'pi-scope-sub' }, t('scopeHint')),
       )
     }
 

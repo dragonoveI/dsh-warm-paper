@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 
 import { applyEdits, disposeEverything, snapshot } from '../lib/prompt.js'
 
-function makeCtx(events = []) {
+function makeCtx(events = [], meter = null) {
   const agent = {
     id: 's1',
     options: { title: 'demo' },
@@ -20,6 +20,8 @@ function makeCtx(events = []) {
       layers: { merge: () => new Map() },
       getSectionOrder: () => 0,
     },
+    // 只有存在 tokenMeter 时 snapshot 才回整份请求；没有就保持 null，不编数字。
+    get: (name) => (name === 'tokenMeter' && meter ? meter : undefined),
   }
   return { ctx }
 }
@@ -109,4 +111,38 @@ test('a very long injection is truncated for transport but still counted whole',
   assert.equal(data.injections[0].text.length, 4000)
   assert.equal(data.injections[0].chars, 6000)
   assert.equal(data.totals.injections, Math.ceil(6000 / 4))
+})
+
+test('the panel reports the whole request, not just the prefix', async () => {
+  const meter = {
+    measure: () => ({
+      pressure: { projectedTokens: 652_000, contextWindow: 1_048_576 },
+      surface: { breakdown: { systemTokens: 1600, toolsTokens: 10_200, messageTokens: 475_000 } },
+    }),
+  }
+  const { ctx } = makeCtx([injection(3, '目录')], meter)
+  const data = await snapshot(ctx, 's1')
+
+  // 前缀合计只算装配；整份请求是另一组数，两者都要有
+  assert.equal(data.totals.all, data.totals.sections + data.totals.contexts + data.totals.tools)
+  assert.equal(data.totals.request, 652_000)
+  assert.equal(data.totals.contextWindow, 1_048_576)
+  assert.equal(data.totals.history, 475_000)
+  assert.ok(data.totals.request > data.totals.all)
+})
+
+test('without a token meter the snapshot says so instead of inventing a total', async () => {
+  const { ctx } = makeCtx()
+  const data = await snapshot(ctx, 's1')
+  assert.equal(data.totals.request, null)
+  assert.equal(data.totals.history, null)
+  assert.equal(data.totals.contextWindow, 0)
+})
+
+test('a broken meter does not break the panel', async () => {
+  const meter = { measure: () => { throw new Error('boom') } }
+  const { ctx } = makeCtx([], meter)
+  const data = await snapshot(ctx, 's1')
+  assert.equal(data.totals.request, null)
+  assert.equal(data.totals.all, 0)
 })
