@@ -923,10 +923,11 @@ window.__ModuleLoader__.load({
 .pi-note { font-size: 11.5px; color: var(--pi-dim); }
 .pi-note.warn { color: var(--pi-warn); }
 .pi-tipwrap { position: relative; display: inline-flex; vertical-align: middle; margin-left: 5px; }
-.pi-bubble { position: absolute; left: 0; top: calc(100% + 6px); width: 300px; padding: 10px 12px;
+.pi-bubble { position: absolute; left: 0; top: calc(100% + 6px); width: 300px; padding: 10px 12px; white-space: pre-line;
   background: var(--pi-panel); border: 1px solid var(--pi-line); border-radius: 10px;
   box-shadow: 0 10px 24px rgba(0, 0, 0, .16); font-size: 11.5px; line-height: 1.55; font-weight: 400;
   color: var(--pi-ink); z-index: 30; text-align: left; }
+.pi-bubble.flip { left: auto; right: 0; }
 .pi-i.sm { width: 16px; height: 16px; min-width: 16px; font-size: 10px; line-height: 14px; }
 .pi-drag { cursor: move; user-select: none; touch-action: none; }
 .pi-drag-grip { color: var(--pi-dim); font-size: 11px; margin-right: 2px; }
@@ -997,15 +998,25 @@ window.__ModuleLoader__.load({
 
     function Tip(props) {
       const [open, setOpen] = useState(false)
-      return h('span', { className: 'pi-tipwrap' },
+      const [flip, setFlip] = useState(false)
+      const wrapRef = useRef(null)
+      const toggle = (event) => {
+        event.stopPropagation()
+        if (!open && wrapRef.current && typeof window !== 'undefined') {
+          const rect = wrapRef.current.getBoundingClientRect()
+          setFlip(rect.left + 310 > window.innerWidth - 16)
+        }
+        setOpen(!open)
+      }
+      return h('span', { className: 'pi-tipwrap', ref: wrapRef },
         h('button', {
           className: 'pi-i sm',
           type: 'button',
           title: props.text,
           'aria-label': props.text,
-          onClick: (event) => { event.stopPropagation(); setOpen(!open) },
+          onClick: toggle,
         }, 'i'),
-        open ? h('span', { className: 'pi-bubble', role: 'tooltip' }, props.text) : null,
+        open ? h('span', { className: 'pi-bubble' + (flip ? ' flip' : ''), role: 'tooltip' }, props.text) : null,
       )
     }
 
@@ -1031,10 +1042,14 @@ window.__ModuleLoader__.load({
       const seg = (n, color) => h('i', { style: { width: pct(n) + '%', background: color } })
       const req = totals.request
       const win = totals.contextWindow || 0
+      // 口径一行说清：前缀 + 历史 + 注入 = 总上下文
+      const formula = req == null ? t('scopeTip') : t('scopeTip') + '\n'
+        + t('prefixLabel') + ' ' + fmt(all) + ' + ' + t('history') + ' ' + fmt(totals.history || 0)
+        + ' + ' + t('injections') + ' ' + fmt(totals.injections || 0) + ' = ' + fmt(req)
       return h('div', { className: 'pi-sum' },
         req != null
           ? h(Stat, {
-            label: t('totalContext'), value: req, total: true, tip: t('scopeTip'),
+            label: t('totalContext'), value: req, total: true, tip: formula,
             note: (win ? Math.round((req / win) * 100) + '% / ' + fmt(win) : t('tokens'))
               + ' · ' + (totals.measuredFrom === 'usage' ? t('measuredUsage') : t('measuredEstimate')),
           })
@@ -1250,6 +1265,7 @@ window.__ModuleLoader__.load({
       }, [onClose])
 
       const startDrag = (event) => {
+        if (event.target && typeof event.target.closest === 'function' && event.target.closest('button')) return
         const node = popRef.current
         if (!node) return
         const rect = node.getBoundingClientRect()
@@ -1385,8 +1401,8 @@ window.__ModuleLoader__.load({
                 className: 'pi-row' + (row.name === s.selSection ? ' on' : ''),
                 onClick: () => set({ selSection: row.name, editing: false }),
               },
-                h('span', { className: 'ord' }, String(row.order)),
                 h('span', { className: 'nm', title: row.name }, row.name),
+                row.order ? h('span', { className: 'pi-badge' }, 'order ' + row.order) : null,
                 row.muted ? h('span', { className: 'pi-badge warn' }, 'M') : null,
                 staged ? h('span', { className: 'dot' }) : null,
                 h('span', { className: 'tok' }, fmt(row.tokens)),

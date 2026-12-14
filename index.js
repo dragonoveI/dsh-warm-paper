@@ -12,7 +12,7 @@
  */
 
 import { assertTrusted, json, readBody } from './lib/fence.js'
-import { applyEdits, disposeEverything, pruneStores, reset, snapshot, trackedIds } from './lib/prompt.js'
+import { applyEdits, disposeEverything, pruneStores, reset, setTokenMeter, snapshot, trackedIds } from './lib/prompt.js'
 import { readTheme, writeTheme } from './lib/themeStore.js'
 import { usageOf } from './lib/usage.js'
 
@@ -93,6 +93,17 @@ export const name = 'warm-paper'
 export const inject = ['systemPrompt', 'tools', 'agents', 'webServer']
 
 export function apply(ctx) {
+  // cordis 的服务只对声明了依赖的作用域可见：不 inject 就拿不到 tokenMeter，
+  // 面板就会一直显示"没有计量"。inject 会等它可用后再回调。
+  if (typeof ctx.inject === 'function') {
+    ctx.inject(['tokenMeter'], (scope) => {
+      setTokenMeter(scope.tokenMeter)
+      return () => setTokenMeter(null)
+    })
+  } else if (ctx.tokenMeter) {
+    setTokenMeter(ctx.tokenMeter)
+  }
+
   ctx.effect(() => {
     const disposeRoute = ctx.webServer.register({
       kind: 'prefix',
