@@ -110,3 +110,15 @@ test('an empty session yields an empty view rather than throwing', () => {
   assert.equal(view.count, 0)
   assert.equal(view.totalChars, 0)
 })
+
+test('characters and estimated tokens are reported separately', async () => {
+  const { estimateTokens } = await import('../lib/request.js')
+  assert.equal(estimateTokens('a'.repeat(400)), 100)
+  assert.equal(estimateTokens('字'.repeat(300)), 300)
+
+  const agent = { session: { snapshotEvents: () => [userEvent(1, '字'.repeat(1000))] } }
+  const view = requestView(agent)
+  assert.equal(view.totalChars, 1000)
+  assert.equal(view.totalTokens, 1000)   // 中文 1 字 ≈ 1 token
+  assert.equal(view.messages[0].tokens, 1000)
+})

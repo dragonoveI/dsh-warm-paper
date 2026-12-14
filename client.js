@@ -233,11 +233,11 @@ window.__ModuleLoader__.load({
         tabSections: '系统提示词分段',
         tabContexts: '上下文块',
         tabRendered: '完整请求',
-        requestHint: '按当前会话的 surface 重建：系统提示词 + 工具 schema + 全部消息（含工具调用与结果）。被压缩掉的部分不会出现。重建要回放整条会话，所以点「加载」才生成，单条消息只给摘要。',
+        requestHint: '按当前会话的 surface 重建：系统提示词 + 工具 schema + 全部消息（含工具调用与结果）。被压缩掉的部分不会出现。重建要回放整条会话，所以点「加载」才生成，单条消息只给摘要。注意单位：列表里的「字」是字符数，不是 token；顶部的 ≈tok 是按中英文比例粗估的，和 DSH 的 token 数对量级。',
         requestIdle: '尚未生成，避免为大上下文白白重建',
         requestLoad: '加载完整请求',
         requestLoading: '正在重建…',
-        requestCount: '{n} 条消息 · {c}',
+        requestCount: '{n} 条消息 · {c} · ≈{t} tok（估算）',
         requestExpand: '展开全文',
         requestSystem: '系统提示词（前缀）',
         messageHint: '点这一行展开/收起消息正文',
@@ -345,11 +345,11 @@ window.__ModuleLoader__.load({
         tabSections: 'System sections',
         tabContexts: 'Context',
         tabRendered: 'Full request',
-        requestHint: 'Rebuilt from the session surface: system prompt + tool schemas + every message (tool calls and results included). Compacted ranges are not shown. The replay walks the whole session, so it runs only when you press Load; each message renders an excerpt first.',
+        requestHint: 'Rebuilt from the session surface: system prompt + tool schemas + every message (tool calls and results included). Compacted ranges are not shown. The replay walks the whole session, so it runs only when you press Load; each message renders an excerpt first. Note the units: the per-row number is characters, and the ≈tok figure is a CJK-aware estimate.',
         requestIdle: 'Not generated yet — no point rebuilding a huge context up front',
         requestLoad: 'Load full request',
         requestLoading: 'Rebuilding…',
-        requestCount: '{n} messages · {c}',
+        requestCount: '{n} messages · {c} · ≈{t} tok (est.)',
         requestExpand: 'Show all',
         requestSystem: 'System prompt (prefix)',
         messageHint: 'Click the row to expand or collapse the text',
@@ -1576,7 +1576,9 @@ window.__ModuleLoader__.load({
           h(Tip, { text: t('requestHint') }),
           messages
             ? h('span', { className: 'pi-count' }, t('requestCount')
-              .replace('{n}', String(view.count)).replace('{c}', fmt(view.totalChars) + ' 字'))
+              .replace('{n}', String(view.count))
+              .replace('{c}', fmt(view.totalChars) + ' 字符')
+              .replace('{t}', fmt(view.totalTokens || 0)))
             : h('span', { className: 'pi-count' }, t('requestIdle')),
           h('button', { className: 'pi-btn', disabled: busy, onClick: load },
             busy ? t('requestLoading') : (messages ? t('refresh') : t('requestLoad'))),
