@@ -13,6 +13,7 @@
 
 import { assertTrusted, json, readBody } from './lib/fence.js'
 import { applyEdits, disposeEverything, pruneStores, reset, snapshot, trackedIds } from './lib/prompt.js'
+import { readTheme, writeTheme } from './lib/themeStore.js'
 import { usageOf } from './lib/usage.js'
 
 const ROUTE = '/warm-paper'
@@ -56,6 +57,18 @@ async function handle(ctx, req, res) {
     if (req.method === 'GET' && path === '/ping') {
       const agents = ctx.agents.list().map((agent) => agent.id)
       json(res, 200, { ok: true, agents, tracked: trackedIds() })
+      return
+    }
+    // The host only persists light/dark/system, and the web origin changes with the
+    // port on every restart, so the chosen warm theme is kept here instead.
+    if (req.method === 'GET' && path === '/theme') {
+      json(res, 200, { id: readTheme() })
+      return
+    }
+    if (req.method === 'POST' && path === '/theme') {
+      const body = parseBody(await readBody(req, MAX_BODY))
+      const id = typeof body.id === 'string' ? body.id : ''
+      json(res, writeTheme(id) ? 200 : 500, { ok: true, id })
       return
     }
     if (req.method === 'POST' && path === '/apply') {

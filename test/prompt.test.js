@@ -158,3 +158,18 @@ test('the meter is found as a plain ctx service, not only through ctx.get', asyn
   assert.equal(data.totals.request, 120_000)
   assert.equal(data.totals.history, 90_000)
 })
+test('the real tokenMeter shape (totalTokens/surfaceTokens/baseline) is understood', async () => {
+  const { ctx } = makeCtx()
+  ctx.tokenMeter = {
+    measure: () => ({
+      baseline: { kind: 'usage', tokens: 11_900 },
+      surfaceDeltaTokens: 0,
+      totalTokens: 652_000,
+      surfaceTokens: 640_100,
+    }),
+  }
+  const data = await snapshot(ctx, 's1')
+  assert.equal(data.totals.request, 652_000)
+  assert.equal(data.totals.history, 640_100)
+  assert.equal(data.totals.measuredFrom, 'usage')
+})

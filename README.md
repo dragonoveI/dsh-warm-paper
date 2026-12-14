@@ -21,12 +21,10 @@ per-click round trip.
 - **Trim presets**: 「按最近调用」 (keep what the last 10 turns actually called plus
   the read-only kit), 「隐藏最贵 5 (−X)」 with the saving on the button, and named
   presets stored per browser.
-- **Two different numbers, labelled as such.** The stats row is the *prefix* of every
-  request (system prompt + context blocks + visible tool schemas); a second line
-  reports the **whole request** — prefix + conversation history + injected messages —
-  read from the harness token meter, e.g. 整份请求 ≈ 652k / 1.0M（62%）. The prefix
-  is not the context, and the panel now says so instead of letting the smaller number
-  be mistaken for all of it.
+- **总上下文 vs 前缀：两个数都标出来。** 顶栏第一行是**总上下文**（宿主 token meter 的
+  totalTokens，带「百分比 / 窗口」与「模型回报 / 估算」标注），第二行才是**前缀**（系统提示词 +
+  注入上下文 + 工具 schema）。两者的定义收在行内的 `i` 气泡里，标题栏保持一行；前缀不是上下文，
+  小的那个数不会再被当成全部。
 - **Staged apply**: the footer sums `待应用：隐藏 3 (−1.2k)`; nothing is sent until you
   press 应用改动. 全部还原 clears the session.
 - **Warm paper is a registered theme, not an override.** The plugin registers two

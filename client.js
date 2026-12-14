@@ -215,7 +215,12 @@ window.__ModuleLoader__.load({
         contexts: '注入上下文',
         tools: '工具',
         hiddenTools: '其中已隐藏',
-        total: '前缀合计',
+        totalContext: '总上下文',
+        prefixLabel: '前缀',
+        scopeTip: '总上下文 = 前缀 + 对话历史（含工具调用与结果）+ 注入消息，是这一轮真正发给模型的量。',
+        prefixTip: '前缀 = 系统提示词 + 注入上下文 + 工具 schema。每轮都重发，是固定成本，不含对话历史。',
+        measuredUsage: '模型回报',
+        measuredEstimate: '估算',        total: '前缀合计',
         prefixTotal: '前缀合计',
         requestTotal: '整份请求',
         history: '历史',
@@ -305,7 +310,12 @@ window.__ModuleLoader__.load({
         contexts: 'Context blocks',
         tools: 'Tools',
         hiddenTools: 'hidden',
-        total: 'Prefix total',
+        totalContext: 'Total context',
+        prefixLabel: 'Prefix',
+        scopeTip: 'Total context = prefix + conversation history (tool calls and results included) + injected messages. It is what this request actually sends.',
+        prefixTip: 'Prefix = system prompt + context blocks + tool schemas. Re-sent every turn; fixed cost, no history.',
+        measuredUsage: 'from usage',
+        measuredEstimate: 'estimated',        total: 'Prefix total',
         prefixTotal: 'Prefix total',
         requestTotal: 'Whole request',
         history: 'history',
@@ -419,6 +429,7 @@ window.__ModuleLoader__.load({
       draft: {},
       hidden: {},
       infoTool: null,
+      infoAt: null,
       onlyHidden: false,
       expanded: {},
       usage: null,
@@ -906,6 +917,16 @@ window.__ModuleLoader__.load({
 }
 .pi-note { font-size: 11.5px; color: var(--pi-dim); }
 .pi-note.warn { color: var(--pi-warn); }
+.pi-tipwrap { position: relative; display: inline-flex; vertical-align: middle; margin-left: 5px; }
+.pi-bubble { position: absolute; left: 0; top: calc(100% + 6px); width: 300px; padding: 10px 12px;
+  background: var(--pi-panel); border: 1px solid var(--pi-line); border-radius: 10px;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, .16); font-size: 11.5px; line-height: 1.55; font-weight: 400;
+  color: var(--pi-ink); z-index: 30; text-align: left; }
+.pi-i.sm { width: 16px; height: 16px; min-width: 16px; font-size: 10px; line-height: 14px; }
+.pi-pop-mask { position: fixed; inset: 0; z-index: 60; }
+.pi-pop { position: fixed; max-height: 70vh; overflow: auto; background: var(--pi-panel);
+  border: 1px solid var(--pi-line); border-radius: 12px; box-shadow: 0 16px 40px rgba(0, 0, 0, .22);
+  padding: 12px 14px; z-index: 61; }
 .pi-scope { margin-top: 6px; font-variant-numeric: tabular-nums; }
 .pi-scope-sub { opacity: .72; margin-top: 2px; line-height: 1.45; }
 .pi-empty { padding: 30px 20px; color: var(--pi-dim); font-size: 13px; line-height: 1.9; }
@@ -968,9 +989,23 @@ window.__ModuleLoader__.load({
       return h('span', { className: props.className || 'tok' }, fmt(props.value) + ' ' + t('tokens'))
     }
 
+    function Tip(props) {
+      const [open, setOpen] = useState(false)
+      return h('span', { className: 'pi-tipwrap' },
+        h('button', {
+          className: 'pi-i sm',
+          type: 'button',
+          title: props.text,
+          'aria-label': props.text,
+          onClick: (event) => { event.stopPropagation(); setOpen(!open) },
+        }, 'i'),
+        open ? h('span', { className: 'pi-bubble', role: 'tooltip' }, props.text) : null,
+      )
+    }
+
     function Stat(props) {
       return h('div', { className: 'pi-stat' + (props.total ? ' is-total' : '') },
-        h('span', { className: 'k' }, props.label),
+        h('span', { className: 'k' }, props.label, props.tip ? h(Tip, { text: props.tip }) : null),
         h('span', { className: 'v' }, fmt(props.value)),
         h('span', { className: 'u' }, props.note || t('tokens')),
       )
@@ -988,11 +1023,20 @@ window.__ModuleLoader__.load({
       const all = totals.all || (tools + sections + contexts)
       const pct = (n) => (all > 0 ? Math.max(0, Math.min(100, (n / all) * 100)) : 0)
       const seg = (n, color) => h('i', { style: { width: pct(n) + '%', background: color } })
+      const req = totals.request
+      const win = totals.contextWindow || 0
       return h('div', { className: 'pi-sum' },
+        req != null
+          ? h(Stat, {
+            label: t('totalContext'), value: req, total: true, tip: t('scopeTip'),
+            note: (win ? Math.round((req / win) * 100) + '% / ' + fmt(win) : t('tokens'))
+              + ' · ' + (totals.measuredFrom === 'usage' ? t('measuredUsage') : t('measuredEstimate')),
+          })
+          : null,
+        h(Stat, { label: t('prefixLabel'), value: all, tip: t('prefixTip') }),
         h(Stat, { label: t('sections'), value: sections }),
         h(Stat, { label: t('contexts'), value: contexts }),
         h(Stat, { label: t('tools'), value: tools, note: hidden ? '−' + fmt(hidden) + ' ' + t('tokens') : t('tokens') }),
-        h(Stat, { label: t('total'), value: all, total: true }),
         h('div', { className: 'pi-barwrap' },
           h('div', { className: 'pi-bar' },
             seg(sections, 'var(--pi-brand)'),
@@ -1009,29 +1053,10 @@ window.__ModuleLoader__.load({
           (totals.injections || 0) > 0
             ? h('div', { className: 'pi-note' }, t('tabInjections') + ' ' + fmt(totals.injections) + ' ' + t('tokens') + ' · ' + t('notInTotals'))
             : null,
-          scopeNote(totals, all),
+          req == null
+            ? h('div', { className: 'pi-note' }, t('scopeUnknown'))
+            : null,
         ),
-      )
-    }
-
-    // 口径说明：前缀 ≠ 整份请求。没有 tokenMeter 的老版本只给一句解释，不编数字。
-    function scopeNote(totals, all) {
-      const req = totals.request
-      const win = totals.contextWindow || 0
-      if (req == null) {
-        return h('div', { className: 'pi-note pi-scope' },
-          h('div', null, t('scopeUnknown')),
-          h('div', { className: 'pi-scope-sub' }, t('scopeHint')),
-        )
-      }
-      const pct = win > 0 ? '（' + Math.round((req / win) * 100) + '% of ' + fmt(win) + '）' : ''
-      return h('div', { className: 'pi-note pi-scope' },
-        h('div', null,
-          t('requestTotal') + ' ≈ ' + fmt(req) + pct +
-          ' · ' + t('prefixTotal') + ' ' + fmt(all) +
-          ' + ' + t('history') + ' ' + fmt(totals.history || 0) +
-          ' + ' + t('injections') + ' ' + fmt(totals.injections || 0)),
-        h('div', { className: 'pi-scope-sub' }, t('scopeHint')),
       )
     }
 
@@ -1065,7 +1090,13 @@ window.__ModuleLoader__.load({
         h('button', {
           className: 'pi-i',
           title: t('description'),
-          onClick: () => set({ infoTool: s.infoTool === row.name ? null : row.name }),
+          onClick: (event) => {
+            const rect = event.currentTarget.getBoundingClientRect()
+            set({
+              infoTool: s.infoTool === row.name ? null : row.name,
+              infoAt: { x: rect.left, y: rect.bottom + 8 },
+            })
+          },
         }, 'i'),
       )
     }
@@ -1183,18 +1214,42 @@ window.__ModuleLoader__.load({
               )
             }),
         ),
-        info ? h('div', { className: 'pi-info' },
-          h('div', { className: 'pi-info-head' },
-            h('span', { className: 'nm' }, info.name),
-            h('span', { className: 'pi-badge' }, fmt(info.tokens) + ' ' + t('tokens')),
-            h('span', { className: 'pi-spacer', style: { flex: 1 } }),
-            h('button', { className: 'pi-btn', onClick: () => set({ infoTool: null }) }, t('closeInfo')),
+        info ? h('div', {
+          className: 'pi-pop-mask',
+          onClick: () => set({ infoTool: null }),
+        },
+          h('div', {
+            className: 'pi-pop',
+            role: 'dialog',
+            'aria-label': info.name,
+            style: popStyle(s.infoAt),
+            onClick: (event) => event.stopPropagation(),
+          },
+            h('div', { className: 'pi-info-head' },
+              h('span', { className: 'nm' }, info.name),
+              h('span', { className: 'pi-badge' }, fmt(info.tokens) + ' ' + t('tokens')),
+              h('span', { className: 'pi-spacer', style: { flex: 1 } }),
+              h('button', { className: 'pi-btn', onClick: () => set({ infoTool: null }) }, t('closeInfo')),
+            ),
+            info.description ? h('div', { className: 'pi-desc' }, info.description) : null,
+            h('div', { className: 'pi-note', style: { margin: '6px 0 4px' } }, t('schema')),
+            h('pre', { className: 'pi-pre', style: { maxHeight: '46vh' } }, JSON.stringify(info.parameters || {}, null, 2)),
           ),
-          info.description ? h('div', { className: 'pi-desc' }, info.description) : null,
-          h('div', { className: 'pi-note', style: { margin: '6px 0 4px' } }, t('schema')),
-          h('pre', { className: 'pi-pre', style: { maxHeight: '22vh' } }, JSON.stringify(info.parameters || {}, null, 2)),
         ) : null,
       )
+    }
+
+    // 浮层定位：贴着被点的 i 图标，越界时翻到视口内
+    function popStyle(at) {
+      const base = at || { x: 120, y: 120 }
+      const width = Math.min(420, (typeof window !== 'undefined' ? window.innerWidth : 900) - 24)
+      const maxX = (typeof window !== 'undefined' ? window.innerWidth : 900) - width - 12
+      const maxY = (typeof window !== 'undefined' ? window.innerHeight : 700) - 180
+      return {
+        left: Math.max(12, Math.min(base.x, maxX)) + 'px',
+        top: Math.max(12, Math.min(base.y, maxY)) + 'px',
+        width: width + 'px',
+      }
     }
 
     function SectionDetail() {
@@ -1265,7 +1320,7 @@ window.__ModuleLoader__.load({
             value: s.qSections,
             onChange: (event) => set({ qSections: event.target.value }),
           }),
-          h('span', { className: 'pi-note' }, t('sectionsHint')),
+          h(Tip, { text: t('sectionsHint') }),
         ),
         h('div', { className: 'pi-split' },
           h('div', { className: 'pi-list' },
@@ -1293,7 +1348,7 @@ window.__ModuleLoader__.load({
       const s = useStore()
       const data = s.data
       return h('div', { className: 'pi-body' },
-        h('div', { className: 'pi-toolbar' }, h('span', { className: 'pi-note' }, t('contextsHint'))),
+        h('div', { className: 'pi-toolbar' }, h(Tip, { text: t('contextsHint') })),
         h('div', { className: 'pi-scroll', style: { padding: '8px 18px 18px' } },
           (data.contexts || []).map((row) => {
             const key = 'c:' + row.name
@@ -1325,7 +1380,7 @@ window.__ModuleLoader__.load({
       const rows = data.injections || []
       return h('div', { className: 'pi-body' },
         h('div', { className: 'pi-toolbar' },
-          h('span', { className: 'pi-note' }, t('injectionsHint')),
+          h(Tip, { text: t('injectionsHint') }),
           h('span', { className: 'pi-count' },
             rows.length + ' · ' + fmt((data.totals || {}).injections || 0) + ' ' + t('tokens')),
         ),
@@ -1369,7 +1424,7 @@ window.__ModuleLoader__.load({
       const [copied, setCopied] = useState(false)
       return h('div', { className: 'pi-body' },
         h('div', { className: 'pi-toolbar' },
-          h('span', { className: 'pi-note' }, t('renderedHint')),
+          h(Tip, { text: t('renderedHint') }),
           h('span', { className: 'pi-count' }, fmt(data.totals.rendered) + ' ' + t('tokens')),
           h('button', {
             className: 'pi-btn',
@@ -1599,7 +1654,14 @@ window.__ModuleLoader__.load({
       const pick = (id) => {
         try {
           if (themeRuntime) themeRuntime.setTheme(id)
-          writePref('theme', WARM_THEME_IDS.includes(id) ? id : '')
+          const value = WARM_THEME_IDS.includes(id) ? id : ''
+          writePref('theme', value)
+          // 同时写宿主文件：重启后 origin 变了也还认得
+          api('/theme', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ id: value }),
+          }).catch(() => { /* 老 host 没有这个端点 */ })
         } catch { /* 主题服务不可用时保持原样 */ }
       }
       const cube = (id, label) => h('button', {
@@ -1642,6 +1704,13 @@ window.__ModuleLoader__.load({
           if (WARM_THEME_IDS.includes(saved)) {
             try { theme.setTheme(saved) } catch { /* 旧主题名不再存在时忽略 */ }
           }
+          // 宿主侧才是可靠记录：web origin 会随端口变，localStorage 跟着换一份空的。
+          api('/theme').then((res) => {
+            const id = res && res.id
+            if (!WARM_THEME_IDS.includes(id)) return
+            if (id !== readPref('theme')) writePref('theme', id)
+            try { theme.setTheme(id) } catch { /* 注册已被回收 */ }
+          }).catch(() => { /* 老 host 没有这个端点 */ })
           themePublish(theme.getTheme())
           const off = ctx.on('theme/change', (snapshot) => themePublish(snapshot))
           return () => {
