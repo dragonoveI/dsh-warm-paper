@@ -240,7 +240,11 @@ window.__ModuleLoader__.load({
         requestCount: '{n} 条消息 · {c}',
         requestExpand: '展开全文',
         requestSystem: '系统提示词（前缀）',
-        requestEmpty: '这个故事还没有消息。',
+        messageHint: '点这一行展开/收起消息正文',
+        roleHint: '消息角色：user 用户 / assistant 模型 / tool 工具结果 / system 系统',
+        kindsHint: '这条消息里的内容块类型：text 文本、tool-call 工具调用、reasoning 思考、tool-result 工具结果',
+        seqHint: '会话事件序号。压缩后序号会跳号，被压缩掉的消息不会出现',
+        requestEmpty: '这个会话还没有消息。',
         tabInjections: '注入消息',
         injections: '注入消息',
         injectionsHint: '会话里合成的 user 消息：技能目录、运行时/时间上下文等。它们不在上面的装配里，但每轮都在吃 token。',
@@ -348,6 +352,10 @@ window.__ModuleLoader__.load({
         requestCount: '{n} messages · {c}',
         requestExpand: 'Show all',
         requestSystem: 'System prompt (prefix)',
+        messageHint: 'Click the row to expand or collapse the text',
+        roleHint: 'Message role: user / assistant / tool / system',
+        kindsHint: 'Content block types in this message: text, tool-call, reasoning, tool-result',
+        seqHint: 'Session event sequence. Numbers skip after compaction; compacted messages are not shown',
         requestEmpty: 'This session has no messages yet.',
         tabInjections: 'Injected messages',
         injectionsHint: 'Synthetic user messages: the skill catalog, runtime/time context. They are not part of the assembly above, but they cost tokens every turn.',
@@ -1543,6 +1551,7 @@ window.__ModuleLoader__.load({
       const [busy, setBusy] = useState(false)
       const [err, setErr] = useState('')
       const [full, setFull] = useState({})
+      const [opened, setOpened] = useState({})
       const load = async () => {
         setBusy(true)
         setErr('')
@@ -1582,19 +1591,31 @@ window.__ModuleLoader__.load({
                   t('requestSystem') + ' · ' + fmt(data.totals.rendered) + ' ' + t('tokens')),
                 h('pre', { className: 'pi-pre' }, data.rendered || t('empty')),
               ),
-              messages.map((row) => h('div', { key: String(row.seq), style: { borderBottom: '1px solid var(--pi-line)', padding: '8px 0' } },
-                h('div', { style: { display: 'flex', gap: 8, alignItems: 'center', marginBottom: 4 } },
-                  h('span', { className: 'pi-badge brand' }, row.role),
-                  row.kinds && row.kinds.length ? h('span', { className: 'pi-badge' }, row.kinds.join('+')) : null,
-                  row.seq !== null ? h('span', { className: 'pi-badge' }, '#' + row.seq) : null,
-                  h('span', { style: { flex: 1 } }),
-                  h('span', { className: 'pi-note' }, fmt(row.chars) + ' 字'),
-                  row.truncated && full[row.seq] === undefined
-                    ? h('button', { className: 'pi-btn', onClick: () => expand(row.seq) }, t('requestExpand'))
-                    : null,
-                ),
-                h('pre', { className: 'pi-pre', style: { maxHeight: 260 } }, full[row.seq] !== undefined ? full[row.seq] : row.text),
-              )),
+              messages.map((row) => {
+                const key = String(row.seq)
+                const open = !!opened[key]
+                return h('div', { key, style: { borderBottom: '1px solid var(--pi-line)' } },
+                  h('div', {
+                    style: { display: 'flex', gap: 8, alignItems: 'center', padding: '7px 0', cursor: 'pointer' },
+                    onClick: () => setOpened(Object.assign({}, opened, { [key]: !open })),
+                    title: t('messageHint'),
+                  },
+                    h('span', { style: { color: 'var(--pi-dim)', fontSize: 10, width: 10 } }, open ? '▾' : '▸'),
+                    h('span', { className: 'pi-badge brand', title: t('roleHint') }, row.role),
+                    row.kinds && row.kinds.length ? h('span', { className: 'pi-badge', title: t('kindsHint') }, row.kinds.join('+')) : null,
+                    row.seq !== null ? h('span', { className: 'pi-badge', title: t('seqHint') }, '#' + row.seq) : null,
+                    h('span', { style: { flex: 1 } }),
+                    h('span', { className: 'pi-note' }, fmt(row.chars) + ' 字'),
+                    row.truncated && full[row.seq] === undefined
+                      ? h('button', {
+                        className: 'pi-btn',
+                        onClick: (event) => { event.stopPropagation(); expand(row.seq); setOpened(Object.assign({}, opened, { [key]: true })) },
+                      }, t('requestExpand'))
+                      : null,
+                  ),
+                  open ? h('pre', { className: 'pi-pre', style: { maxHeight: 320, margin: '0 0 8px 18px' } }, full[row.seq] !== undefined ? full[row.seq] : row.text) : null,
+                )
+              }),
             ),
         ),
       )
@@ -1779,6 +1800,8 @@ window.__ModuleLoader__.load({
     let themeSnapshot = null
     // 待恢复的主题：宿主会在启动后应用自己的偏好，用一次性守卫压住它
     let themeRestorePending = null
+    let themeAutoRestore = null
+    let themeUserPicked = false
     const themeWatchers = new Set()
 
     function themeSubscribe(fn) {
@@ -1818,7 +1841,9 @@ window.__ModuleLoader__.load({
       const snapshot = useSyncExternalStore(themeSubscribe, themeRead, themeRead)
       const preference = snapshot ? snapshot.preference : ''
       const pick = (id) => {
+        themeUserPicked = true
         themeRestorePending = null
+        themeAutoRestore = null
         try {
           if (themeRuntime) themeRuntime.setTheme(id)
           const value = WARM_THEME_IDS.includes(id) ? id : ''
@@ -1869,6 +1894,7 @@ window.__ModuleLoader__.load({
           ]
           const saved = readPref('theme')
           if (WARM_THEME_IDS.includes(saved)) {
+            themeAutoRestore = saved
             try { theme.setTheme(saved) } catch { /* 旧主题名不再存在时忽略 */ }
           }
           // 宿主侧才是可靠记录：web origin 会随端口变，localStorage 跟着换一份空的。
@@ -1879,6 +1905,7 @@ window.__ModuleLoader__.load({
             if (!WARM_THEME_IDS.includes(id)) return
             if (id !== readPref('theme')) writePref('theme', id)
             themeRestorePending = id
+            themeAutoRestore = id
             // 宿主启动后还会再应用一次它自己的偏好；重试几次直到偏好确实是我们的，
             // 用户一手动切换 pick() 就会清掉 pending，不会打架。
             let tries = 0
@@ -1895,7 +1922,18 @@ window.__ModuleLoader__.load({
             attempt()
           }).catch(() => { /* 老 host 没有这个端点 */ })
           themePublish(theme.getTheme())
-          const off = ctx.on('theme/change', (snapshot) => themePublish(snapshot))
+          // 启动后 8 秒是宿主的"回填窗口"：它可能在这段时间里再应用一次自己的
+          // light/dark。窗口内只要偏好不是我们保存的那个，就再应用一次；
+          // 用户一旦在窗口内自己点过主题，立即停手。
+          const bootAt = Date.now()
+          const off = ctx.on('theme/change', (snapshot) => {
+            themePublish(snapshot)
+            if (themeUserPicked) return
+            if (!themeAutoRestore) return
+            if (Date.now() - bootAt > 8000) return
+            if (snapshot && snapshot.preference === themeAutoRestore) return
+            try { theme.setTheme(themeAutoRestore) } catch { /* 注册已回收 */ }
+          })
           return () => {
             try { off && off() } catch { /* 已释放 */ }
             for (const dispose of disposers) {
