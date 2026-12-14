@@ -173,3 +173,16 @@ test('the real tokenMeter shape (totalTokens/surfaceTokens/baseline) is understo
   assert.equal(data.totals.history, 640_100)
   assert.equal(data.totals.measuredFrom, 'usage')
 })
+test('diagnostics say why there is no whole-request number', async () => {
+  const { ctx } = makeCtx()
+  const noMeter = await snapshot(ctx, 's1')
+  assert.equal(noMeter.diagnostics.meter, 'missing')
+
+  ctx.tokenMeter = { measure: () => ({ totalTokens: 10 }) }
+  const withMeter = await snapshot(ctx, 's1')
+  assert.equal(withMeter.diagnostics.meter, 'ok')
+
+  ctx.tokenMeter = {}
+  const broken = await snapshot(ctx, 's1')
+  assert.equal(broken.diagnostics.meter, 'no-measure')
+})

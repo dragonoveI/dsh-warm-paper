@@ -220,7 +220,8 @@ window.__ModuleLoader__.load({
         scopeTip: '总上下文 = 前缀 + 对话历史（含工具调用与结果）+ 注入消息，是这一轮真正发给模型的量。',
         prefixTip: '前缀 = 系统提示词 + 注入上下文 + 工具 schema。每轮都重发，是固定成本，不含对话历史。',
         measuredUsage: '模型回报',
-        measuredEstimate: '估算',        total: '前缀合计',
+        measuredEstimate: '估算',
+        meterState: 'tokenMeter 状态',        total: '前缀合计',
         prefixTotal: '前缀合计',
         requestTotal: '整份请求',
         history: '历史',
@@ -296,6 +297,7 @@ window.__ModuleLoader__.load({
         count: '可见',
         hiddenCount: '隐藏',
         showAll: '显示全部',
+        dragHint: '拖动标题栏移动；点外部或按 Esc 关闭',
         closeInfo: '收起',
       },
       en: {
@@ -315,7 +317,8 @@ window.__ModuleLoader__.load({
         scopeTip: 'Total context = prefix + conversation history (tool calls and results included) + injected messages. It is what this request actually sends.',
         prefixTip: 'Prefix = system prompt + context blocks + tool schemas. Re-sent every turn; fixed cost, no history.',
         measuredUsage: 'from usage',
-        measuredEstimate: 'estimated',        total: 'Prefix total',
+        measuredEstimate: 'estimated',
+        meterState: 'tokenMeter',        total: 'Prefix total',
         prefixTotal: 'Prefix total',
         requestTotal: 'Whole request',
         history: 'history',
@@ -391,6 +394,7 @@ window.__ModuleLoader__.load({
         count: 'visible',
         hiddenCount: 'hidden',
         showAll: 'Show all',
+        dragHint: 'Drag the header to move; click outside or press Esc to close',
         closeInfo: 'Collapse',
       },
     }
@@ -430,6 +434,7 @@ window.__ModuleLoader__.load({
       hidden: {},
       infoTool: null,
       infoAt: null,
+      infoPos: null,
       onlyHidden: false,
       expanded: {},
       usage: null,
@@ -923,7 +928,8 @@ window.__ModuleLoader__.load({
   box-shadow: 0 10px 24px rgba(0, 0, 0, .16); font-size: 11.5px; line-height: 1.55; font-weight: 400;
   color: var(--pi-ink); z-index: 30; text-align: left; }
 .pi-i.sm { width: 16px; height: 16px; min-width: 16px; font-size: 10px; line-height: 14px; }
-.pi-pop-mask { position: fixed; inset: 0; z-index: 60; }
+.pi-drag { cursor: move; user-select: none; touch-action: none; }
+.pi-drag-grip { color: var(--pi-dim); font-size: 11px; margin-right: 2px; }
 .pi-pop { position: fixed; max-height: 70vh; overflow: auto; background: var(--pi-panel);
   border: 1px solid var(--pi-line); border-radius: 12px; box-shadow: 0 16px 40px rgba(0, 0, 0, .22);
   padding: 12px 14px; z-index: 61; }
@@ -1054,7 +1060,8 @@ window.__ModuleLoader__.load({
             ? h('div', { className: 'pi-note' }, t('tabInjections') + ' ' + fmt(totals.injections) + ' ' + t('tokens') + ' · ' + t('notInTotals'))
             : null,
           req == null
-            ? h('div', { className: 'pi-note' }, t('scopeUnknown'))
+            ? h('div', { className: 'pi-note' },
+              t('scopeUnknown') + ' · ' + t('meterState') + ' ' + ((data.diagnostics && data.diagnostics.meter) || '?'))
             : null,
         ),
       )
@@ -1214,28 +1221,75 @@ window.__ModuleLoader__.load({
               )
             }),
         ),
-        info ? h('div', {
-          className: 'pi-pop-mask',
-          onClick: () => set({ infoTool: null }),
+        info ? h(ToolPop, { info, at: s.infoAt, pos: s.infoPos, onClose: () => set({ infoTool: null }), onMove: (next) => set({ infoPos: next }) }) : null,
+      )
+    }
+
+    // 工具详情浮层：无遮罩、可拖动。遮罩会挡住网格与底部按钮，用户点外面就该关掉。
+    function ToolPop(props) {
+      const { info, at, pos, onClose, onMove } = props
+      const popRef = useRef(null)
+      const dragRef = useRef(null)
+
+      useEffect(() => {
+        const onDown = (event) => {
+          const node = popRef.current
+          if (!node) return
+          if (event.target instanceof Node && node.contains(event.target)) return
+          onClose()
+        }
+        const onKey = (event) => {
+          if (event.key === 'Escape') onClose()
+        }
+        document.addEventListener('pointerdown', onDown)
+        document.addEventListener('keydown', onKey)
+        return () => {
+          document.removeEventListener('pointerdown', onDown)
+          document.removeEventListener('keydown', onKey)
+        }
+      }, [onClose])
+
+      const startDrag = (event) => {
+        const node = popRef.current
+        if (!node) return
+        const rect = node.getBoundingClientRect()
+        dragRef.current = { dx: event.clientX - rect.left, dy: event.clientY - rect.top }
+        node.setPointerCapture?.(event.pointerId)
+      }
+      const onDrag = (event) => {
+        const drag = dragRef.current
+        if (!drag) return
+        onMove({ x: event.clientX - drag.dx, y: event.clientY - drag.dy })
+      }
+      const endDrag = (event) => {
+        dragRef.current = null
+        popRef.current?.releasePointerCapture?.(event.pointerId)
+      }
+
+      return h('div', {
+        ref: popRef,
+        className: 'pi-pop',
+        role: 'dialog',
+        'aria-label': info.name,
+        style: popStyle(pos || at),
+        onPointerMove: onDrag,
+        onPointerUp: endDrag,
+        onPointerCancel: endDrag,
+      },
+        h('div', {
+          className: 'pi-info-head pi-drag',
+          onPointerDown: startDrag,
+          title: t('dragHint'),
         },
-          h('div', {
-            className: 'pi-pop',
-            role: 'dialog',
-            'aria-label': info.name,
-            style: popStyle(s.infoAt),
-            onClick: (event) => event.stopPropagation(),
-          },
-            h('div', { className: 'pi-info-head' },
-              h('span', { className: 'nm' }, info.name),
-              h('span', { className: 'pi-badge' }, fmt(info.tokens) + ' ' + t('tokens')),
-              h('span', { className: 'pi-spacer', style: { flex: 1 } }),
-              h('button', { className: 'pi-btn', onClick: () => set({ infoTool: null }) }, t('closeInfo')),
-            ),
-            info.description ? h('div', { className: 'pi-desc' }, info.description) : null,
-            h('div', { className: 'pi-note', style: { margin: '6px 0 4px' } }, t('schema')),
-            h('pre', { className: 'pi-pre', style: { maxHeight: '46vh' } }, JSON.stringify(info.parameters || {}, null, 2)),
-          ),
-        ) : null,
+          h('span', { className: 'pi-drag-grip', 'aria-hidden': 'true' }, '⣿'),
+          h('span', { className: 'nm' }, info.name),
+          h('span', { className: 'pi-badge' }, fmt(info.tokens) + ' ' + t('tokens')),
+          h('span', { className: 'pi-spacer', style: { flex: 1 } }),
+          h('button', { className: 'pi-btn', onClick: onClose }, t('closeInfo')),
+        ),
+        info.description ? h('div', { className: 'pi-desc' }, info.description) : null,
+        h('div', { className: 'pi-note', style: { margin: '6px 0 4px' } }, t('schema')),
+        h('pre', { className: 'pi-pre', style: { maxHeight: '46vh' } }, JSON.stringify(info.parameters || {}, null, 2)),
       )
     }
 
