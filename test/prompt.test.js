@@ -146,3 +146,15 @@ test('a broken meter does not break the panel', async () => {
   assert.equal(data.totals.request, null)
   assert.equal(data.totals.all, 0)
 })
+test('the meter is found as a plain ctx service, not only through ctx.get', async () => {
+  const { ctx } = makeCtx()
+  ctx.tokenMeter = {
+    measure: () => ({
+      pressure: { projectedTokens: 120_000, contextWindow: 1_048_576 },
+      surface: { breakdown: { systemTokens: 1, toolsTokens: 2, messageTokens: 90_000 } },
+    }),
+  }
+  const data = await snapshot(ctx, 's1')
+  assert.equal(data.totals.request, 120_000)
+  assert.equal(data.totals.history, 90_000)
+})
