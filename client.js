@@ -232,7 +232,15 @@ window.__ModuleLoader__.load({
         tabTools: '工具 schema',
         tabSections: '系统提示词分段',
         tabContexts: '上下文块',
-        tabRendered: '系统提示词全文',
+        tabRendered: '完整请求',
+        requestHint: '按当前会话的 surface 重建：系统提示词 + 工具 schema + 全部消息（含工具调用与结果）。被压缩掉的部分不会出现。重建要回放整条会话，所以点「加载」才生成，单条消息只给摘要。',
+        requestIdle: '尚未生成，避免为大上下文白白重建',
+        requestLoad: '加载完整请求',
+        requestLoading: '正在重建…',
+        requestCount: '{n} 条消息 · {c}',
+        requestExpand: '展开全文',
+        requestSystem: '系统提示词（前缀）',
+        requestEmpty: '这个故事还没有消息。',
         tabInjections: '注入消息',
         injections: '注入消息',
         injectionsHint: '会话里合成的 user 消息：技能目录、运行时/时间上下文等。它们不在上面的装配里，但每轮都在吃 token。',
@@ -332,7 +340,15 @@ window.__ModuleLoader__.load({
         tabTools: 'Tool schemas',
         tabSections: 'System sections',
         tabContexts: 'Context',
-        tabRendered: 'System prompt',
+        tabRendered: 'Full request',
+        requestHint: 'Rebuilt from the session surface: system prompt + tool schemas + every message (tool calls and results included). Compacted ranges are not shown. The replay walks the whole session, so it runs only when you press Load; each message renders an excerpt first.',
+        requestIdle: 'Not generated yet — no point rebuilding a huge context up front',
+        requestLoad: 'Load full request',
+        requestLoading: 'Rebuilding…',
+        requestCount: '{n} messages · {c}',
+        requestExpand: 'Show all',
+        requestSystem: 'System prompt (prefix)',
+        requestEmpty: 'This session has no messages yet.',
         tabInjections: 'Injected messages',
         injectionsHint: 'Synthetic user messages: the skill catalog, runtime/time context. They are not part of the assembly above, but they cost tokens every turn.',
         injectionsEmpty: 'No message-level injection in this session yet.',
@@ -1518,29 +1534,68 @@ window.__ModuleLoader__.load({
       )
     }
 
+    // 完整请求：默认不重建。一次 surface 回放是 O(事件数)，200k token 的会话
+    // 光文本就几十万字，所以只在用户点「加载」时生成，单条也只回摘要。
     function RenderedTab() {
       const s = useStore()
       const data = s.data
-      const [copied, setCopied] = useState(false)
+      const [view, setView] = useState(null)
+      const [busy, setBusy] = useState(false)
+      const [err, setErr] = useState('')
+      const [full, setFull] = useState({})
+      const load = async () => {
+        setBusy(true)
+        setErr('')
+        try {
+          setView(await api('/request?session=' + encodeURIComponent(s.sessionId)))
+        } catch (error) {
+          setErr(error && error.message ? error.message : String(error))
+        } finally {
+          setBusy(false)
+        }
+      }
+      const expand = async (seq) => {
+        if (full[seq] !== undefined) return
+        try {
+          const res = await api('/request?session=' + encodeURIComponent(s.sessionId) + '&seq=' + seq)
+          setFull(Object.assign({}, full, { [seq]: res.text }))
+        } catch { /* 单条取不到就保持摘要 */ }
+      }
+      const messages = view && Array.isArray(view.messages) ? view.messages : null
       return h('div', { className: 'pi-body' },
         h('div', { className: 'pi-toolbar' },
-          h(Tip, { text: t('renderedHint') }),
-          h('span', { className: 'pi-count' }, fmt(data.totals.rendered) + ' ' + t('tokens')),
-          h('button', {
-            className: 'pi-btn',
-            onClick: async () => {
-              try {
-                await navigator.clipboard.writeText(data.rendered || '')
-                setCopied(true)
-                setTimeout(() => setCopied(false), 1500)
-              } catch {
-                /* clipboard blocked */
-              }
-            },
-          }, copied ? t('copied') : t('copy')),
+          h(Tip, { text: t('requestHint') }),
+          messages
+            ? h('span', { className: 'pi-count' }, t('requestCount')
+              .replace('{n}', String(view.count)).replace('{c}', fmt(view.totalChars) + ' 字'))
+            : h('span', { className: 'pi-count' }, t('requestIdle')),
+          h('button', { className: 'pi-btn', disabled: busy, onClick: load },
+            busy ? t('requestLoading') : (messages ? t('refresh') : t('requestLoad'))),
         ),
+        err ? h('div', { className: 'pi-note warn', style: { padding: '0 18px 8px' } }, err) : null,
         h('div', { className: 'pi-scroll', style: { padding: '12px 18px 18px' } },
-          h('pre', { className: 'pi-pre', style: { maxHeight: 'none' } }, data.rendered || t('empty')),
+          messages === null
+            ? h('div', { className: 'pi-empty' }, t('requestEmpty'))
+            : h('div', null,
+              h('details', { style: { marginBottom: 12 } },
+                h('summary', { style: { cursor: 'pointer', fontSize: 12, color: 'var(--pi-dim)' } },
+                  t('requestSystem') + ' · ' + fmt(data.totals.rendered) + ' ' + t('tokens')),
+                h('pre', { className: 'pi-pre' }, data.rendered || t('empty')),
+              ),
+              messages.map((row) => h('div', { key: String(row.seq), style: { borderBottom: '1px solid var(--pi-line)', padding: '8px 0' } },
+                h('div', { style: { display: 'flex', gap: 8, alignItems: 'center', marginBottom: 4 } },
+                  h('span', { className: 'pi-badge brand' }, row.role),
+                  row.kinds && row.kinds.length ? h('span', { className: 'pi-badge' }, row.kinds.join('+')) : null,
+                  row.seq !== null ? h('span', { className: 'pi-badge' }, '#' + row.seq) : null,
+                  h('span', { style: { flex: 1 } }),
+                  h('span', { className: 'pi-note' }, fmt(row.chars) + ' 字'),
+                  row.truncated && full[row.seq] === undefined
+                    ? h('button', { className: 'pi-btn', onClick: () => expand(row.seq) }, t('requestExpand'))
+                    : null,
+                ),
+                h('pre', { className: 'pi-pre', style: { maxHeight: 260 } }, full[row.seq] !== undefined ? full[row.seq] : row.text),
+              )),
+            ),
         ),
       )
     }

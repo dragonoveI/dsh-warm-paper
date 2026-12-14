@@ -14,6 +14,7 @@
 import { assertTrusted, json, readBody } from './lib/fence.js'
 import { applyEdits, disposeEverything, pruneStores, reset, setTokenMeter, snapshot, trackedIds } from './lib/prompt.js'
 import { readTheme, writeTheme } from './lib/themeStore.js'
+import { requestView } from './lib/request.js'
 import { usageOf } from './lib/usage.js'
 
 const ROUTE = '/warm-paper'
@@ -48,6 +49,18 @@ async function handle(ctx, req, res) {
 
     if (req.method === 'GET' && (path === '/' || path === '/snapshot')) {
       json(res, 200, await snapshot(ctx, requireSession(url)))
+      return
+    }
+    // Lazy: rebuilding a 200k-token surface costs a full event replay, so it only
+    // runs when the user opens that tab (and a single message on demand).
+    if (req.method === 'GET' && path === '/request') {
+      const agent = ctx.agents.get(requireSession(url))
+      if (!agent) {
+        json(res, 404, { ok: false, error: 'no such session' })
+        return
+      }
+      const seq = url.searchParams.get('seq')
+      json(res, 200, requestView(agent, { seq: seq === null ? null : Number(seq) }))
       return
     }
     if (req.method === 'GET' && path === '/usage') {
