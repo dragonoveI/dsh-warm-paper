@@ -274,6 +274,8 @@ window.__ModuleLoader__.load({
         mutedTag: '已静音',
         edit: '编辑',
         mute: '静音',
+        muteHint: '静音 = 之后的请求不再带这个分段（原文保留，随时可恢复）。只影响本会话后续请求，不改历史。',
+        emptyBlock: '空',
         revert: '还原原文',
         saveDraft: '存为草稿',
         cancel: '取消',
@@ -291,7 +293,7 @@ window.__ModuleLoader__.load({
         groupShow: '恢复该组',
         saveHint: '工具 schema 通常占了输入的大头，先把不用的隐藏掉。',
         sectionsHint: '点左边一行看全文；改写只对这个会话生效。',
-        contextsHint: '这些是每轮自动注入的上下文块，只读。',
+        contextsHint: '每轮自动注入的上下文块，只读。「空」= 这一轮该块没有正文（例如本会话没有相关策略内容），不是被裁掉。',
         renderedHint: '这是把分段插值后拼起来的正文，不含工具 schema。',
         retry: '重试',
         count: '可见',
@@ -371,6 +373,8 @@ window.__ModuleLoader__.load({
         mutedTag: 'muted',
         edit: 'Edit',
         mute: 'Mute',
+        muteHint: 'Mute = this section is left out of later requests (text kept, reversible). Later requests only; history is untouched.',
+        emptyBlock: 'empty',
         revert: 'Revert',
         saveDraft: 'Stage draft',
         cancel: 'Cancel',
@@ -388,7 +392,7 @@ window.__ModuleLoader__.load({
         groupShow: 'Restore group',
         saveHint: 'Tool schemas are usually the bulk of the input. Hide what you do not use.',
         sectionsHint: 'Pick a row on the left to read it; rewrites apply to this session only.',
-        contextsHint: 'Injected every turn — read only.',
+        contextsHint: 'Injected every turn, read only. Empty = this block produced no text this turn (no matching policy content); nothing was trimmed.',
         renderedHint: 'Sections after interpolation, without tool schemas.',
         retry: 'Retry',
         count: 'visible',
@@ -1000,11 +1004,21 @@ window.__ModuleLoader__.load({
       const [open, setOpen] = useState(false)
       const [flip, setFlip] = useState(false)
       const wrapRef = useRef(null)
+      const entryRef = useRef(null)
+      useEffect(() => {
+        const entry = () => setOpen(false)
+        entryRef.current = entry
+        overlayClosers.add(entry)
+        return () => { overlayClosers.delete(entry) }
+      }, [])
       const toggle = (event) => {
         event.stopPropagation()
-        if (!open && wrapRef.current && typeof window !== 'undefined') {
-          const rect = wrapRef.current.getBoundingClientRect()
-          setFlip(rect.left + 310 > window.innerWidth - 16)
+        if (!open) {
+          closeOtherOverlays(entryRef.current)
+          if (wrapRef.current && typeof window !== 'undefined') {
+            const rect = wrapRef.current.getBoundingClientRect()
+            setFlip(rect.left + 310 > window.innerWidth - 16)
+          }
         }
         setOpen(!open)
       }
@@ -1246,6 +1260,15 @@ window.__ModuleLoader__.load({
       const popRef = useRef(null)
       const dragRef = useRef(null)
 
+      const entryRef = useRef(null)
+      useEffect(() => {
+        const entry = () => onClose()
+        entryRef.current = entry
+        overlayClosers.add(entry)
+        closeOtherOverlays(entry)
+        return () => { overlayClosers.delete(entry) }
+      }, [onClose])
+
       useEffect(() => {
         const onDown = (event) => {
           const node = popRef.current
@@ -1371,6 +1394,7 @@ window.__ModuleLoader__.load({
               staged || row.edited
                 ? h('button', { className: 'pi-btn danger', onClick: () => stageEdit(row.name, null) }, t('revert'))
                 : null,
+              h(Tip, { text: t('muteHint') }),
             ),
           ),
       )
@@ -1435,7 +1459,7 @@ window.__ModuleLoader__.load({
                 h('span', { style: { color: 'var(--pi-dim)', fontSize: 10, width: 10 } }, open ? '▾' : '▸'),
                 h('span', { style: { fontFamily: MONO, fontSize: 12 } }, row.name),
                 h('span', { style: { flex: 1 } }),
-                h(Tok, { value: row.tokens }),
+                row.tokens > 0 ? h(Tok, { value: row.tokens }) : h('span', { className: 'pi-badge' }, t('emptyBlock')),
               ),
               open ? h('div', { style: { padding: '0 2px 10px 20px' } }, h('pre', { className: 'pi-pre' }, row.text || t('empty'))) : null,
             )
@@ -1681,8 +1705,19 @@ window.__ModuleLoader__.load({
     // never gets a cube there. This row sits directly under it and offers the two
     // warm variants plus "follow the system", which returns to the stock palettes.
 
+    // 同一时刻只允许一个浮层：打开新的会关掉旧的，避免多个气泡互相遮挡。
+    const overlayClosers = new Set()
+    function closeOtherOverlays(mine) {
+      for (const closer of [...overlayClosers]) {
+        if (closer === mine) continue
+        try { closer() } catch { /* 已被卸载 */ }
+      }
+    }
+
     let themeRuntime = null
     let themeSnapshot = null
+    // 待恢复的主题：宿主会在启动后应用自己的偏好，用一次性守卫压住它
+    let themeRestorePending = null
     const themeWatchers = new Set()
 
     function themeSubscribe(fn) {
@@ -1722,6 +1757,7 @@ window.__ModuleLoader__.load({
       const snapshot = useSyncExternalStore(themeSubscribe, themeRead, themeRead)
       const preference = snapshot ? snapshot.preference : ''
       const pick = (id) => {
+        themeRestorePending = null
         try {
           if (themeRuntime) themeRuntime.setTheme(id)
           const value = WARM_THEME_IDS.includes(id) ? id : ''
@@ -1775,11 +1811,27 @@ window.__ModuleLoader__.load({
             try { theme.setTheme(saved) } catch { /* 旧主题名不再存在时忽略 */ }
           }
           // 宿主侧才是可靠记录：web origin 会随端口变，localStorage 跟着换一份空的。
+          // 恢复要压住宿主自己的初始应用（它存的是 light/dark），所以留一个一次性守卫：
+          // 第一次 theme/change 如果是别的偏好，就再应用一次我们的选择，然后放手。
           api('/theme').then((res) => {
             const id = res && res.id
             if (!WARM_THEME_IDS.includes(id)) return
             if (id !== readPref('theme')) writePref('theme', id)
-            try { theme.setTheme(id) } catch { /* 注册已被回收 */ }
+            themeRestorePending = id
+            // 宿主启动后还会再应用一次它自己的偏好；重试几次直到偏好确实是我们的，
+            // 用户一手动切换 pick() 就会清掉 pending，不会打架。
+            let tries = 0
+            const attempt = () => {
+              if (themeRestorePending !== id) return
+              let snap = null
+              try { snap = theme.getTheme() } catch { /* 主题服务还没就绪 */ }
+              if (snap && snap.preference === id) { themeRestorePending = null; return }
+              try { theme.setTheme(id) } catch { /* 注册已被回收 */ }
+              tries += 1
+              if (tries < 3) setTimeout(attempt, 150 * tries)
+              else themeRestorePending = null
+            }
+            attempt()
           }).catch(() => { /* 老 host 没有这个端点 */ })
           themePublish(theme.getTheme())
           const off = ctx.on('theme/change', (snapshot) => themePublish(snapshot))
