@@ -218,7 +218,7 @@ window.__ModuleLoader__.load({
         totalContext: '总上下文',
         prefixLabel: '前缀',
         scopeTip: '总上下文 = 前缀 + 对话历史（含工具调用与结果）+ 注入消息，是这一轮真正发给模型的量。',
-        prefixTip: '前缀 = 系统提示词 + 注入上下文 + 工具 schema。每轮都重发，是固定成本，不含对话历史。',
+        prefixTip: '前缀 = 系统提示词 + 注入上下文 + 工具 schema。每轮都重发，是固定成本，不含对话历史。前缀这几项按「字符数 ÷ 4」估算（中文会偏低）；「总上下文」那项是 token meter 的实测值。',
         measuredUsage: '模型回报',
         measuredEstimate: '估算',
         meterState: 'tokenMeter 状态',        total: '前缀合计',
@@ -1759,7 +1759,6 @@ window.__ModuleLoader__.load({
           h('div', { className: 'pi-head' },
             h('span', { className: 'pi-title' }, t('title')),
             s.sessionId ? h('span', { className: 'pi-tag', title: s.sessionId }, s.sessionId.replace(/^session-/, '').slice(0, 8)) : null,
-            data ? h('span', { className: 'pi-tag' }, t('estimated')) : null,
 
             h('span', { className: 'pi-spacer' }),
             h('button', { className: 'pi-icon', title: t('refresh'), onClick: () => load(s.sessionId) }, '↻'),
