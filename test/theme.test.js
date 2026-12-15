@@ -151,3 +151,19 @@ test('disposing the registration unregisters both themes', () => {
   entry.dispose()
   assert.deepEqual(disposed.sort(), ['warm-paper', 'warm-paper-brown'])
 })
+
+test('a host-managed theme host gets no duplicate row and no auto-restore', () => {
+  store.set('wp.theme', 'warm-paper-brown')
+  const { ctx, rows, setTheme, themes, listeners } = makeCtx()
+  ctx.theme.hostManaged = true
+  mod.apply(ctx)
+  assert.equal(themes.length, 2)
+  assert.ok(!rows.some((r) => r.options.id === 'warm-paper.theme'),
+    'host-managed theme list owns the picker; plugin row must not duplicate it')
+  assert.equal(rows.filter((r) => r.options.id === 'warm-paper.theme').length, 0)
+  assert.deepEqual(setTheme, [], 'must not fight the host theme preference on boot')
+  assert.equal(listeners.filter(([event]) => event === 'theme/change').length, 0)
+  assert.equal(themes.find((t) => t.id === 'warm-paper').name, 'themeLight')
+  assert.equal(themes.find((t) => t.id === 'warm-paper-brown').name, 'themeDark')
+  store.delete('wp.theme')
+})

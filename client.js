@@ -1893,6 +1893,21 @@ window.__ModuleLoader__.load({
     return {
       inject: ['slots', 'locale', 'theme'],
       apply(ctx) {
+        // 词典先注册，下面主题注册时才能把「暖纸 / 暖褐」作为主题名交给宿主。
+        try {
+          translate = ctx.locale.bind(NS)
+        } catch {
+          translate = null
+        }
+
+        ctx.effect(() => {
+          try {
+            return ctx.locale.register(NS, { zh: DICT.zh, en: DICT.en })
+          } catch {
+            return () => {}
+          }
+        }, 'warm-paper: dictionaries')
+
         // Register the two warm themes. Disposing (disable / reload / uninstall)
         // unregisters them, and the runtime falls back to the default preference if
         // one of them was selected — no leftover palette.
@@ -1900,10 +1915,30 @@ window.__ModuleLoader__.load({
           const theme = ctx.theme
           if (!theme) return
           themeRuntime = theme
+          const hostManaged = !!theme.hostManaged
+          const light = { id: WARM_THEME_LIGHT, colorScheme: 'light', tokens: WARM_TOKENS_LIGHT }
+          const dark = { id: WARM_THEME_DARK, colorScheme: 'dark', tokens: WARM_TOKENS_DARK }
+          if (hostManaged && translate) {
+            // 宿主（solo）统一主题表里的显示名；真实 DSH 不读这个字段。
+            light.name = translate('themeLight')
+            dark.name = translate('themeDark')
+          }
           const disposers = [
-            theme.register({ id: WARM_THEME_LIGHT, colorScheme: 'light', tokens: WARM_TOKENS_LIGHT }),
-            theme.register({ id: WARM_THEME_DARK, colorScheme: 'dark', tokens: WARM_TOKENS_DARK }),
+            theme.register(light),
+            theme.register(dark),
           ]
+          if (hostManaged) {
+            // solo 宿主的用户设置里有唯一主题列表；插件不再自己加设置行，
+            // 也不在启动时/回填窗口里抢着 setTheme，避免两个选择器打架。
+            themePublish(theme.getTheme())
+            return () => {
+              for (const dispose of disposers) {
+                try { dispose() } catch { /* 已释放 */ }
+              }
+              themeRuntime = null
+              themePublish(null)
+            }
+          }
           const saved = readPref('theme')
           if (WARM_THEME_IDS.includes(saved)) {
             themeAutoRestore = saved
@@ -1956,24 +1991,13 @@ window.__ModuleLoader__.load({
           }
         }, 'warm-paper: theme registration')
 
-        ctx.slots.inject('settings.general.item', () => ctx.slots.register({
-          name: 'settings.general.item',
-          id: 'warm-paper.theme',
-          order: 12,
-        }, ThemeRow))
-        try {
-          translate = ctx.locale.bind(NS)
-        } catch {
-          translate = null
+        if (!(ctx.theme && ctx.theme.hostManaged)) {
+          ctx.slots.inject('settings.general.item', () => ctx.slots.register({
+            name: 'settings.general.item',
+            id: 'warm-paper.theme',
+            order: 12,
+          }, ThemeRow))
         }
-
-        ctx.effect(() => {
-          try {
-            return ctx.locale.register(NS, { zh: DICT.zh, en: DICT.en })
-          } catch {
-            return () => {}
-          }
-        }, 'warm-paper: dictionaries')
 
         ctx.slots.inject('conversation.input.right', () => ctx.slots.register({
           name: 'conversation.input.right',
