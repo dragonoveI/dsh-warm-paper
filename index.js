@@ -11,7 +11,7 @@
  * behind the same fence, so a new endpoint cannot accidentally be public.
  */
 
-import { assertTrusted, json, readBody } from './lib/fence.js'
+import { assertOwner, assertTrusted, json, readBody } from './lib/fence.js'
 import { applyEdits, disposeEverything, pruneStores, reset, setTokenMeter, snapshot, trackedIds } from './lib/prompt.js'
 import { readTheme, writeTheme } from './lib/themeStore.js'
 import { requestView } from './lib/request.js'
@@ -40,10 +40,11 @@ function requireSession(url) {
   return sessionId
 }
 
-async function handle(ctx, req, res) {
+async function handle(ctx, req, res, peer) {
   const url = new URL(req.url || '/', 'http://localhost')
   const path = url.pathname.slice(ROUTE.length) || '/'
   try {
+    assertOwner(peer)
     assertTrusted(ctx, req)
     pruneStores(ctx)
 
@@ -120,8 +121,9 @@ export function apply(ctx) {
   ctx.effect(() => {
     const disposeRoute = ctx.webServer.register({
       kind: 'prefix',
+      auth: 'required',
       path: ROUTE,
-      handler: (req, res) => handle(ctx, req, res),
+      handler: (req, res, peer) => handle(ctx, req, res, peer),
     })
     return () => {
       disposeRoute()
