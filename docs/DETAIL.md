@@ -53,11 +53,17 @@
 
 ## 安装
 
+已发布到 npm：
+
+```
+dsh plugin --profile web add dsh-warm-paper
+```
+
+也可以直接从 GitHub 安装（不需要 npm 账号）：
+
 ```
 dsh plugin --profile web add github:dragonoveI/dsh-warm-paper
 ```
-
-pnpm 直接从 GitHub 取 tarball，不需要 npm 账号或 SSH key。
 
 本地路径安装（开发时）：
 

@@ -41,13 +41,19 @@ per-click round trip.
 
 ## Install
 
+Published on npm as [`dsh-warm-paper`](https://www.npmjs.com/package/dsh-warm-paper):
+
+```
+dsh plugin --profile web add dsh-warm-paper
+```
+
+Or install straight from GitHub (no npm account is needed; pnpm downloads the repo):
+
 ```
 dsh plugin --profile web add github:dragonoveI/dsh-warm-paper
 ```
 
-pnpm fetches the tarball from GitHub, so no npm account and no SSH key are needed.
-
-Or from a local checkout, which is what you want while developing:
+For development, install from a local checkout:
 
 ```
 git clone https://github.com/dragonoveI/dsh-warm-paper
@@ -71,9 +77,10 @@ docs/ locale/       detail pages and the market card text
 
 ## Design notes
 
-- Host half registers one guarded HTTP prefix (`/warm-paper`): `GET /snapshot`,
-  `GET /usage`, `POST /apply`, `POST /reset`. The fence pins the loopback `Host`,
-  rejects cross-site `Sec-Fetch-Site`/`Origin`, and requires `x-warm-paper: 1`.
+- Host half registers one admitted HTTP prefix (`/warm-paper`): `GET /snapshot`,
+  `GET /usage`, `POST /apply`, `POST /reset`. The route declares
+  `auth: 'required'`, accepts only an owner Peer, pins the loopback `Host`, rejects
+  cross-site `Sec-Fetch-Site`/`Origin`, and requires `x-warm-paper: 1`.
 - Tools are hidden with `agent.ctx.tools.restrict({ deny })`; sections are rewritten by
   registering a same-name shadow on the agent context — never by touching the
   assembly waterfall. Both dispose with the agent.

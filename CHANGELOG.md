@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.8.4
+
+First npm release. Changes since 0.6.1:
+
+### Added
+
+- **Whole-request accounting in the drawer.** The header separates the whole context
+  (from the host `tokenMeter`) from the fixed prefix, and the former "Full text"
+  tab is now an on-demand **Full request** including history.
+- The chosen warm theme persists and restores across restarts; the host-managed
+  theme picker is supported without overriding the user's stock preference.
+
+### Fixed
+
+- Prefix totals are labelled 前缀合计 and are no longer shown as the whole context;
+  full-request token counts use the measured value and label estimates separately.
+- Theme restore no longer fights the host preference; overlay, info-bubble and
+  meter-discovery fixes; the tool detail popover is draggable.
+- `engines.dsh: ^0.3.0-rc.2` declares the DSH compatibility that is actually checked.
+
+### Security
+
+- The `/warm-paper` HTTP prefix now declares route admission (`auth: 'required'`)
+  and refuses any non-owner Peer before reading or mutating state (cea9631).
+
 ## 0.6.1
 
 ### Fixed

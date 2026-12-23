@@ -49,11 +49,17 @@ Every change is **staged**: the footer reads `待应用：隐藏 3 (−1.2k)` an
 
 ## Install
 
+Published on npm:
+
+```
+dsh plugin --profile web add dsh-warm-paper
+```
+
+Or install straight from GitHub (no npm account needed):
+
 ```
 dsh plugin --profile web add github:dragonoveI/dsh-warm-paper
 ```
-
-pnpm fetches the tarball straight from GitHub, so no npm account or SSH key is involved.
 
 Local path during development:
 
